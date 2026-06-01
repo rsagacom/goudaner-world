@@ -178,6 +178,7 @@ Current behavior:
 - `text` is trimmed and must contain 1-2000 characters after trimming
 - requests may include `reply_to_message_id`; when present, the successful response and later shell message projection include the same reference
 - successful responses expose real delivery metadata: `ok`, `delivery_status`, `conversation_id`, `message_id`, `delivered_at_ms`, `sender`, and canonical trimmed `text`
+- later `GET /v1/shell/state` and `GET /v1/shell/events` message projections include `delivery_status`; committed gateway messages currently project as `delivered`
 - `delivery_status="delivered"` means the gateway accepted and published the message; clients should treat any non-2xx response as the real failure state instead of inventing a local success
 
 ### `POST /v1/shell/message/recall`

@@ -873,6 +873,27 @@ impl GatewayRuntime {
         }
     }
 
+    pub(crate) fn shell_image_layer(conversation: &Conversation) -> Option<SceneImageLayer> {
+        let scene = conversation.scene.as_ref()?;
+        scene.image_layer.clone().or_else(|| {
+            Some(Self::scene_image_layer(
+                scene.background_preset.clone(),
+                scene.owner_editable,
+            ))
+        })
+    }
+
+    pub(crate) fn shell_hotspot_layer(conversation: &Conversation) -> Option<SceneHotspotLayer> {
+        let scene = conversation.scene.as_ref()?;
+        scene.hotspot_layer.clone().or_else(|| {
+            Some(Self::scene_hotspot_layer(
+                "gateway-hotspots",
+                scene.owner_editable,
+                &scene.landmarks,
+            ))
+        })
+    }
+
     pub(crate) fn relative_label(now_ms: i64, timestamp_ms: i64) -> String {
         let delta_ms = now_ms.saturating_sub(timestamp_ms);
         let delta_minutes = delta_ms / (60 * 1000);
@@ -911,6 +932,7 @@ impl GatewayRuntime {
                 sender: entry.envelope.sender.0,
                 timestamp_ms: entry.envelope.timestamp_ms,
                 timestamp_label: Self::relative_label(now_ms, entry.envelope.timestamp_ms),
+                delivery_status: "delivered".into(),
                 text: if entry.recalled_at_ms.is_some() {
                     "消息已撤回".into()
                 } else {
@@ -1066,7 +1088,12 @@ impl GatewayRuntime {
                     scene_summary,
                     room_variant,
                     room_motif,
+                    image_layer: Self::shell_image_layer(&conversation),
+                    hotspot_layer: Self::shell_hotspot_layer(&conversation),
                     is_frozen,
+                    unread_count: viewer
+                        .map(|v| self.unread_count(v, &conversation.conversation_id))
+                        .unwrap_or(0),
                     messages: room_messages,
                 };
                 room.subtitle = Self::shell_subtitle(&room, &last_sender);
@@ -1153,6 +1180,7 @@ impl GatewayRuntime {
                         preview_text: room.preview_text.clone(),
                         last_activity_label: room.last_activity_label.clone(),
                         activity_time_label: room.activity_time_label.clone(),
+                        unread_count: room.unread_count,
                         overview_summary: Some(Self::shell_overview_summary(room)),
                         context_summary: Some(Self::shell_context_summary(
                             room,
@@ -1193,6 +1221,8 @@ impl GatewayRuntime {
                         scene_summary: room.scene_summary.clone(),
                         room_variant: room.room_variant.clone(),
                         room_motif: room.room_motif.clone(),
+                        image_layer: room.image_layer.clone(),
+                        hotspot_layer: room.hotspot_layer.clone(),
                         stage: Some(Self::shell_scene_stage_projection(
                             room,
                             detail_card.as_ref(),

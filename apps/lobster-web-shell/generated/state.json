@@ -12,28 +12,53 @@
       "scene_summary": "先把广场回声跑顺，再慢慢展开世界门牌与护阵簿。",
       "messages": [
         {
+          "message_id": "m-0-1",
           "sender": "builder",
           "timestamp": "1 小时前",
+          "timestamp_ms": 1779701934819,
+          "delivery_status": "delivered",
+          "is_recalled": false,
+          "is_edited": false,
           "text": "本地航路已连上，回声可以先顺着流转。"
         },
         {
+          "message_id": "m-2-1",
           "sender": "builder",
           "timestamp": "1 小时前",
+          "timestamp_ms": 1779701934296,
+          "delivery_status": "delivered",
+          "is_recalled": false,
+          "is_edited": false,
           "text": "本地航路已连上，回声可以先顺着流转。"
         },
         {
+          "message_id": "local-rsaga-1779705534568",
           "sender": "rsaga",
           "timestamp": "刚刚",
+          "timestamp_ms": 1779705534568,
+          "delivery_status": "delivered",
+          "is_recalled": false,
+          "is_edited": false,
           "text": "ADMIN_WORLD_COMMAND_探针消息"
         },
         {
+          "message_id": "local-rsaga-1779705538459",
           "sender": "rsaga",
           "timestamp": "刚刚",
+          "timestamp_ms": 1779705538459,
+          "delivery_status": "delivered",
+          "is_recalled": false,
+          "is_edited": false,
           "text": "WORLD_RUNNING_SESSION_OFFLINE_SEND_探针消息"
         },
         {
+          "message_id": "gw-1779705541496-1",
           "sender": "openclaw",
           "timestamp": "刚刚",
+          "timestamp_ms": 1779705541496,
+          "delivery_status": "delivered",
+          "is_recalled": false,
+          "is_edited": false,
           "text": "WORLD_RUNNING_SESSION_RECOVERY_探针消息"
         }
       ]
@@ -62,8 +87,13 @@
       "scene_summary": "先把公共频道聊顺，城主府、居民区和传送阵都要贴在一起。",
       "messages": [
         {
+          "message_id": "m-1-1",
           "sender": "builder",
           "timestamp": "1 小时前",
+          "timestamp_ms": 1779701634819,
+          "delivery_status": "delivered",
+          "is_recalled": false,
+          "is_edited": false,
           "text": "先把城主府、居民区和传送阵摆顺，世界词再往后放。"
         }
       ]

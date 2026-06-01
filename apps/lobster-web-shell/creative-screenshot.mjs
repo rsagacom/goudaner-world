@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { resolve, extname } from "node:path";
 import { stat } from "node:fs/promises";
 
@@ -14,6 +14,8 @@ const MIME = {
   ".mjs": "application/javascript",
   ".json": "application/json",
   ".png": "image/png",
+  ".avif": "image/avif",
+  ".webp": "image/webp",
 };
 
 const server = createServer(async (req, res) => {
@@ -37,7 +39,8 @@ await new Promise((r) => server.listen(PORT, r));
 console.log(`Server running on http://localhost:${PORT}`);
 
 const browser = await chromium.launch();
-const outputDir = "/Users/rsaga/Documents/Playground/lobster-chat/output/playwright/visual-qa-20260421-sfc-wechat/";
+const outputDir = resolve(ROOT, "../../output/playwright/visual-qa-20260421-sfc-wechat");
+await mkdir(outputDir, { recursive: true });
 
 async function screenshot(name, viewport) {
   const context = await browser.newContext(viewport ? { viewport } : {});

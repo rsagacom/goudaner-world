@@ -12,7 +12,7 @@ The terminal client should feel like the living main battlefield of the world, n
 
 Reference baseline:
 
-- [docs/VISUAL_REFERENCE_STACK.md](docs/VISUAL_REFERENCE_STACK.md)
+- [docs/VISUAL_REFERENCE_STACK.md](VISUAL_REFERENCE_STACK.md)
 - 默认聊天首页遵循“聚落内界面”基线
 - 世界/城邦页遵循“城邦外界面”基线
 - 同一窗口里可以看到不同权能，但不能让权限差异破坏聊天主位

@@ -185,6 +185,30 @@
         "scene_summary": "这份场景来自 conversation_shell / scene_render 合同，不依赖旧 rooms 数组。",
         "room_variant": "city",
         "room_motif": "watchtower",
+        "image_layer": {
+          "layer_id": "image-layer",
+          "preset": "contract-square-night",
+          "asset_hint": "contract-square-night",
+          "aspect_ratio_permyriad": 16000,
+          "owner_editable": true
+        },
+        "hotspot_layer": {
+          "layer_id": "contract-hotspots",
+          "coordinate_system": "scene-permyriad",
+          "owner_editable": true,
+          "hotspots": [
+            {
+              "hotspot_id": "notice-board",
+              "label": "公告牌",
+              "sprite_hint": "notice-board",
+              "interaction_hint": "查看合同公告",
+              "x_permyriad": 7200,
+              "y_permyriad": 2200,
+              "width_permyriad": 850,
+              "height_permyriad": 620
+            }
+          ]
+        },
         "stage": {
           "title": "合同回廊主舞台",
           "summary": "这张舞台卡直接来自 scene_render 合同，不再靠页面本地猜标题和摘要。",
@@ -204,6 +228,30 @@
         "scene_summary": "适合贴耳对句、补一笔居所回声。",
         "room_variant": "home",
         "room_motif": "courtyard",
+        "image_layer": {
+          "layer_id": "image-layer",
+          "preset": "contract-private-room",
+          "asset_hint": "contract-private-room",
+          "aspect_ratio_permyriad": 16000,
+          "owner_editable": true
+        },
+        "hotspot_layer": {
+          "layer_id": "contract-room-hotspots",
+          "coordinate_system": "scene-permyriad",
+          "owner_editable": true,
+          "hotspots": [
+            {
+              "hotspot_id": "desk",
+              "label": "工作台",
+              "sprite_hint": "desk-crt",
+              "interaction_hint": "打开居所任务草稿",
+              "x_permyriad": 3900,
+              "y_permyriad": 2800,
+              "width_permyriad": 1000,
+              "height_permyriad": 700
+            }
+          ]
+        },
         "stage": {
           "title": "夜航居所",
           "summary": "住宅舞台直接来自合同态场景投影。",

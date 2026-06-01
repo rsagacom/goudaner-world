@@ -1,25 +1,38 @@
-# Build outputs
 /target/
 /dist/
-/output/
-/test-results/
+/.lobster-chat-dev/
+/backups/
 
 # Dependencies
-/node_modules/
-**/node_modules/
+node_modules/
+/apps/lobster-web-shell/node_modules/
 
-# Local runtime state and test leftovers
-/.lobster-chat-dev/
-/.playwright-cli/
-/backups/
-*.log
+# Test artifacts
+/apps/lobster-web-shell/screenshots/
+/apps/lobster-web-shell/test-results/
+/test-results/
+
+# Build output
+/output/
+__pycache__/
 
 # Local OS/editor noise
 .DS_Store
 *.swp
 *.swo
-__pycache__/
-*.pyc
+*.bak_*
 
-# Local screenshots and generated debug artifacts
-apps/lobster-web-shell/screenshots/
+# Deployment/runtime leftovers copied into the repo during manual tests
+*.log
+
+# Tooling
+/.playwright-cli/
+
+# Internal dev tracking (contain local paths, personal notes)
+/Gemini-md/
+/checkpoints/
+/docs/superpowers/
+/.superpowers/
+/.claude/
+/docs/CC_*
+/docs/DS_*

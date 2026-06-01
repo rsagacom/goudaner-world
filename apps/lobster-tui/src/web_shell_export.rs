@@ -1,5 +1,6 @@
 use std::{fs, path::Path};
 
+use chat_core::DeliveryState;
 use chat_storage::TimelineStore;
 use serde::Serialize;
 
@@ -11,8 +12,21 @@ use crate::{
 
 #[derive(Debug, Serialize)]
 pub(crate) struct WebRoomMessage {
+    pub(crate) message_id: String,
     pub(crate) sender: String,
     pub(crate) timestamp: String,
+    pub(crate) timestamp_ms: i64,
+    pub(crate) delivery_status: &'static str,
+    pub(crate) is_recalled: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) recalled_by: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) recalled_at_ms: Option<i64>,
+    pub(crate) is_edited: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) edited_by: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) edited_at_ms: Option<i64>,
     pub(crate) text: String,
 }
 
@@ -35,6 +49,15 @@ pub(crate) struct WebShellState {
     pub(crate) rooms: Vec<WebRoomState>,
 }
 
+fn delivery_status_label(delivery_state: DeliveryState) -> &'static str {
+    match delivery_state {
+        DeliveryState::LocalOnly => "local_only",
+        DeliveryState::PendingNetwork => "pending_network",
+        DeliveryState::Delivered => "delivered",
+        DeliveryState::ArchivedLocal => "archived_local",
+    }
+}
+
 pub(crate) fn export_web_shell_data(
     generated_dir: &Path,
     bootstrap: &host_adapter::WebShellBootstrap,
@@ -55,8 +78,17 @@ pub(crate) fn export_web_shell_data(
                     .map(|entry| {
                         let text = timeline_entry_text(&entry);
                         WebRoomMessage {
+                            message_id: entry.envelope.message_id.0,
                             sender: entry.envelope.sender.0,
                             timestamp: timestamp_label(entry.envelope.timestamp_ms, now_ms),
+                            timestamp_ms: entry.envelope.timestamp_ms,
+                            delivery_status: delivery_status_label(entry.delivery_state),
+                            is_recalled: entry.recalled_at_ms.is_some(),
+                            recalled_by: entry.recalled_by.map(|identity| identity.0),
+                            recalled_at_ms: entry.recalled_at_ms,
+                            is_edited: entry.edited_at_ms.is_some(),
+                            edited_by: entry.edited_by.map(|identity| identity.0),
+                            edited_at_ms: entry.edited_at_ms,
                             text,
                         }
                     })

@@ -31,7 +31,7 @@ What it does not validate yet:
 - cross-machine interconnect over the public network
 - a native Waku relay provider beyond the current HTTP gateway bridge
 - auth/login, mirror registration, or world governance workflows
-- the UI-side shell acceptance checklist, which now lives in [docs/WEB_SHELL_ACCEPTANCE.md](docs/WEB_SHELL_ACCEPTANCE.md)
+- the UI-side shell acceptance checklist, which now lives in [docs/WEB_SHELL_ACCEPTANCE.md](WEB_SHELL_ACCEPTANCE.md)
 
 CI note:
 
@@ -51,7 +51,7 @@ Recommended release gate:
 2. Run `./scripts/package-release.sh` in CI or on the build host.
 3. Run the unified local release gate:
    - `bash ./scripts/smoke-release-gate.sh`
-   - it now includes CLI, auth, resident, provider federation, web shell, and terminal smoke
+   - it now includes CLI, auth, resident, public/direct shell, provider federation, web shell, and terminal smoke
 4. Run the install layout smoke to validate artifacts, generated systemd/nginx files, and install paths without touching a real Linux host:
    - `./scripts/smoke-install-layout.sh`
 5. If you need to skip provider interlinking temporarily, run:

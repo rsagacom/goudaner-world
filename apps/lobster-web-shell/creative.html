@@ -5,13 +5,28 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>龙虾聊天 · 住宅</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="./styles.creative.css?v=20260430-polish-v1" />
-    <link rel="stylesheet" href="./styles.pixel-map.css?v=20260514-rail-stage-v1" />
+    <link rel="stylesheet" href="./styles.creative.css?v=20260525-h5-shell-fix-v2" />
+    <link rel="stylesheet" href="./styles.pixel-map.css?v=20260525-h5-shell-fix-v2" />
+    <script>
+      (function() {
+        const applyTimeOfDay = function() {
+          const hour = new Date().getHours();
+          if (document.body) {
+            document.body.dataset.timeOfDay = (hour >= 6 && hour < 18) ? "day" : "night";
+          }
+        };
+        if (document.body) {
+          applyTimeOfDay();
+        } else {
+          document.addEventListener("DOMContentLoaded", applyTimeOfDay, { once: true });
+        }
+      })();
+    </script>
   </head>
   <body
-    data-shell-page="hub"
+    data-shell-page="user"
     data-shell-variant="creative-terminal"
-    data-default-shell-mode="hub"
+    data-default-shell-mode="user"
     data-default-room-id="dm:rsaga:builder"
     data-workspace="chat"
     data-sfc-theme="city"
@@ -84,9 +99,9 @@
               </a>
             </div>
           </div>
-          <div class="creative-rail-divider">会话</div>
+          <div class="creative-rail-divider">居民</div>
           <ul id="room-list" class="rail-list creative-room-list"></ul>
-          <div class="creative-rail-note">素材只做边框和语境，消息才是主轴。</div>
+          <div class="creative-rail-note">头像是居民房间入口，点击后确认进入对方房间私聊。</div>
         </aside>
 
         <section class="sfc-stage creative-stage" aria-label="创意终端主舞台">
@@ -283,6 +298,6 @@
       </main>
     </div>
 
-    <script type="module" src="./app.js?v=20260501-contract-v1"></script>
+    <script type="module" src="./app.js?v=20260525-h5-shell-fix-v2"></script>
   </body>
 </html>

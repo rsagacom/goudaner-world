@@ -8,7 +8,8 @@ use tiny_http::{Method, Request, Response, StatusCode};
 use crate::{
     GatewayRuntime, GatewayStateNotifier,
     http_auth_routes::{
-        handle_post_auth_preflight, handle_post_request_email_otp, handle_post_verify_email_otp,
+        handle_get_auth_session, handle_post_auth_preflight, handle_post_request_email_otp,
+        handle_post_verify_email_otp,
     },
     http_city_write_routes::{
         handle_post_approve_city_join, handle_post_create_city, handle_post_create_public_room,
@@ -21,8 +22,11 @@ use crate::{
         handle_post_submit_safety_report, handle_post_update_city_trust,
     },
     http_read_routes::{
-        handle_get_cities, handle_get_cli_inbox, handle_get_cli_rooms, handle_get_cli_tail,
-        handle_get_export, handle_get_provider, handle_get_residents, handle_get_shell_bootstrap,
+        handle_get_admin_config, handle_get_admin_conversations, handle_get_admin_messages,
+        handle_get_admin_residents, handle_get_admin_rooms, handle_get_admin_summary,
+        handle_get_cities, handle_get_cli_inbox, handle_get_cli_rooms,
+        handle_get_cli_tail, handle_get_export, handle_get_provider, handle_get_residents,
+        handle_get_shell_bootstrap,
         handle_get_shell_events, handle_get_shell_state, handle_get_world,
         handle_get_world_directory, handle_get_world_entry, handle_get_world_mirror_sources,
         handle_get_world_mirrors, handle_get_world_safety, handle_get_world_safety_reports,
@@ -30,9 +34,14 @@ use crate::{
     },
     http_support::{split_path_and_query, text_header},
     http_write_routes::{
-        handle_post_cli_send, handle_post_direct_open, handle_post_provider_connect,
-        handle_post_provider_disconnect, handle_post_shell_message, handle_post_shell_message_edit,
-        handle_post_shell_message_recall, handle_post_waku, handle_post_world_mirror_sources,
+        handle_post_admin_ban_resident, handle_post_admin_config,
+        handle_post_admin_freeze_room, handle_post_admin_moderate_message,
+        handle_post_admin_unban_resident,
+        handle_post_admin_unfreeze_room, handle_post_cli_send, handle_post_direct_open,
+        handle_post_provider_connect, handle_post_provider_disconnect, handle_post_scene_validate,
+        handle_post_shell_message, handle_post_shell_message_edit,
+        handle_post_shell_message_recall, handle_post_shell_mark_read, handle_post_shell_presence,
+        handle_post_shell_scene, handle_post_waku, handle_post_world_mirror_sources,
     },
 };
 
@@ -55,6 +64,33 @@ pub(crate) fn dispatch_http_request(
         (Method::Get, "/health") | (Method::Head, "/health") => Response::from_string("ok")
             .with_status_code(StatusCode(200))
             .with_header(text_header()),
+        (Method::Get, "/v1/admin/summary") => handle_get_admin_summary(runtime),
+        (Method::Get, "/v1/admin/conversations") => handle_get_admin_conversations(runtime),
+        (Method::Get, "/v1/admin/messages") => handle_get_admin_messages(runtime, &query_params),
+        (Method::Get, "/v1/admin/residents") => handle_get_admin_residents(runtime),
+        (Method::Get, "/v1/admin/rooms") => handle_get_admin_rooms(runtime),
+        (Method::Get, "/v1/admin/config") => handle_get_admin_config(runtime),
+        (Method::Post, "/v1/admin/residents/ban") => {
+            handle_post_admin_ban_resident(runtime, notifier, request)
+        }
+        (Method::Post, "/v1/admin/residents/unban") => {
+            handle_post_admin_unban_resident(runtime, notifier, request)
+        }
+        (Method::Post, "/v1/admin/rooms/freeze") => {
+            handle_post_admin_freeze_room(runtime, notifier, request)
+        }
+        (Method::Post, "/v1/admin/rooms/unfreeze") => {
+            handle_post_admin_unfreeze_room(runtime, notifier, request)
+        }
+        (Method::Post, "/v1/admin/config") => {
+            handle_post_admin_config(runtime, notifier, request)
+        }
+        (Method::Post, "/v1/admin/messages/moderate") => {
+            handle_post_admin_moderate_message(runtime, notifier, request)
+        }
+        (Method::Post, "/v1/shell/scene/validate") => {
+            handle_post_scene_validate(runtime, notifier, request)
+        }
         (Method::Get, "/v1/provider") => handle_get_provider(runtime),
         (Method::Post, "/v1/provider/connect") => handle_post_provider_connect(runtime, request),
         (Method::Post, "/v1/provider/disconnect") => handle_post_provider_disconnect(runtime),
@@ -65,7 +101,8 @@ pub(crate) fn dispatch_http_request(
         (Method::Get, "/v1/shell/state") => handle_get_shell_state(runtime, &query_params),
         (Method::Get, "/v1/world") => handle_get_world(runtime),
         (Method::Get, "/v1/cities") => handle_get_cities(runtime),
-        (Method::Get, "/v1/residents") => handle_get_residents(runtime),
+        (Method::Get, "/v1/residents") => handle_get_residents(runtime, &query_params),
+        (Method::Get, "/v1/auth/session") => handle_get_auth_session(runtime, request),
         (Method::Post, "/v1/auth/preflight") => handle_post_auth_preflight(runtime, request),
         (Method::Post, "/v1/auth/email-otp/request") => {
             handle_post_request_email_otp(runtime, request)
@@ -89,6 +126,7 @@ pub(crate) fn dispatch_http_request(
         (Method::Post, "/v1/shell/message") => {
             handle_post_shell_message(runtime, notifier, request)
         }
+        (Method::Post, "/v1/shell/scene") => handle_post_shell_scene(runtime, notifier, request),
         (Method::Post, "/v1/shell/message/recall") => {
             handle_post_shell_message_recall(runtime, notifier, request)
         }
@@ -134,6 +172,12 @@ pub(crate) fn dispatch_http_request(
         }
         (Method::Post, "/v1/world-safety/residents/sanction") => {
             handle_post_sanction_resident(runtime, notifier, request)
+        }
+        (Method::Post, "/v1/shell/presence") => {
+            handle_post_shell_presence(runtime, notifier, request)
+        }
+        (Method::Post, "/v1/shell/read") => {
+            handle_post_shell_mark_read(runtime, notifier, request)
         }
         (Method::Post, "/v1/waku") => handle_post_waku(runtime, request),
         _ => Response::from_string("not found")

@@ -2,14 +2,6 @@
 
 An IM-first world communication base for real people. It uses a shared vocabulary of `世界 / 城邦 / 聚落 / 居民 / 城主 / 互联 / 共建`, with the gateway contract as the single source of truth, H5 as the current primary interaction entry, and TUI as a parallel mapped client. Different windows share the same world model, but they do not share the same rights.
 
-![Active Joined Worlds scene preview](docs/assets/readme-hero-4up.png)
-
-## License
-
-lobster-chat is open source under the MIT License. You may use, copy, modify, merge, publish, distribute, sublicense, and sell copies of the software, subject to the license notice and warranty disclaimer.
-
-See [`LICENSE`](LICENSE), [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md), and [`CONTRIBUTING.md`](CONTRIBUTING.md).
-
 ## 内测入口说明（中文）
 
 入口口径统一为“先聊天，再展开共建入口”：H5 先承接主流程，TUI 作为消费同一套 gateway 合同的并行终端客户端，城主与居民共用同一套世界观，但在同窗里拥有不同权限，不把页面说成旧式工具页或工具墙。
@@ -17,11 +9,13 @@ See [`LICENSE`](LICENSE), [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md), an
 - 启动页：`apps/lobster-web-shell/index.html`
 - 居民投影：`apps/lobster-web-shell/creative.html`
 - 城主投影：`apps/lobster-web-shell/admin.html`
+- 城主后台新视觉基线：`apps/lobster-web-shell/admin-ds.html`
 - 世界入口：`apps/lobster-web-shell/unified.html`
 - 世界广场：`apps/lobster-web-shell/world-square.html`
 - 默认网关示例：`http://127.0.0.1:8787`
 - 快速验收说明：[`docs/WEB_SHELL_ACCEPTANCE.md`](docs/WEB_SHELL_ACCEPTANCE.md)
 - 线性后台功能目录：[`docs/ADMIN_FUNCTION_CATALOG.md`](docs/ADMIN_FUNCTION_CATALOG.md)
+- 前端技术债治理计划：[`docs/FRONTEND_DEBT_REDUCTION_PLAN.md`](docs/FRONTEND_DEBT_REDUCTION_PLAN.md)
 
 ## 本地预览
 
@@ -31,8 +25,9 @@ See [`LICENSE`](LICENSE), [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md), an
 2. `http://127.0.0.1:8080/creative.html` —— 正式居民住宅 / 私聊 IM，接真实 gateway 时使用居民登录态过滤会话。
 3. `http://127.0.0.1:8080/user.html` —— 旧链接兼容入口，保留 query 参数后跳转到 `creative.html`。
 4. `http://127.0.0.1:8080/admin.html` —— 城主治理兜底页，当前只保基础可用和移动端兜底。
-5. `http://127.0.0.1:8080/unified.html` —— 世界入口，地铁候车站式导航页，不展示聊天框。
-6. `http://127.0.0.1:8080/world-square.html` —— 世界广场，只读公共入口，展示公告、公共讨论和跨城发现摘要。
+5. `http://127.0.0.1:8080/admin-ds.html` —— DeepSeek V4 Pro 后台视觉方案，已作为后续正式后台样式基线保留。
+6. `http://127.0.0.1:8080/unified.html` —— 世界入口，地铁候车站式导航页，不展示聊天框。
+7. `http://127.0.0.1:8080/world-square.html` —— 世界广场，只读公共入口，展示公告、公共讨论和跨城发现摘要。
 
 运行方式：
 
@@ -48,21 +43,31 @@ python3 -m http.server 8080
 脚本化 H5 smoke：
 
 ```bash
-cd lobster-chat
+cd /Volumes/AJW-Data/Projects/lobster-chat
 ./scripts/smoke-web-shell.sh
 ```
 
 这条 smoke 当前覆盖：
 
-- `index.html` / `creative.html` / `admin.html` / `unified.html` / `world-square.html` 的静态入口结构
+- `index.html` / `creative.html` / `admin.html` / `admin-ds.html` / `unified.html` / `world-square.html` 的静态入口结构
 - `creative.html` 的 fake-DOM 启动与默认聊天主路径
 - `user.html` 的兼容跳转：保留 query 参数后重定向到 `creative.html`
 - 切换会话后输入区 placeholder 跟随当前线程刷新
 
+真实 gateway shell 双端 HTTP smoke：
+
+```bash
+cd /Volumes/AJW-Data/Projects/lobster-chat
+./scripts/smoke-shell-dual-http.sh
+./scripts/smoke-shell-direct-http.sh
+```
+
+这些 smoke 会启动临时 gateway：公共房间用 `qa-a` 发送 shell 消息并验证 `qa-b` 的 `/v1/shell/events` 与 `/v1/shell/state` 都能看到同一条消息；私聊用 `qa-a`/`qa-b` 打开 `dm:qa-a:qa-b`，验证 send/edit/recall 都会进入 peer SSE 与 state projection，并确认 `qa-c` 不可见且不能写入。
+
 额外的外部入口 smoke：
 
 ```bash
-cd lobster-chat
+cd /Volumes/AJW-Data/Projects/lobster-chat
 BASE_URL=https://<node>.<tailnet>.ts.net ./scripts/smoke-public-ingress.sh
 ```
 
@@ -78,7 +83,7 @@ BASE_URL=https://<node>.<tailnet>.ts.net ./scripts/smoke-public-ingress.sh
 - `creative.html` 目前固定为住宅 / 私聊入口，默认直接进入房间列表与消息流
 - `creative.html?gateway=...` 会在访客态显示紧凑邮箱验证码登录片，登录成功后保存 `resident_id` 并重新拉取该居民可见会话
 - 真实 gateway 模式下，`creative.html` 会请求 `GET /v1/shell/state?resident_id=<当前身份>`；未登录身份为 `访客`，只能看到公共/访客可见入口，且不能向私聊或房间发送正式消息
-- H5 实时读侧合同优先使用 `GET /v1/shell/events?resident_id=<当前身份>` 的 SSE `shell-state` 事件，`ShellState` 带 `state_version` 供客户端判断快照变化；需要等待变化时可带 `after=<state_version>&wait_ms=<ms>`，网关会等待到版本变化或超时，超时无变化时返回同版本快照和 `shell-heartbeat`，客户端按最新 `state_version` 重连；写侧仍走 `POST /v1/shell/message`，成功回执必须带 `delivery_status="delivered"`、`message_id`、`delivered_at_ms`、`sender` 和规范化 `text`，可选 `reply_to_message_id` 用于微信式回复引用；撤回走 `POST /v1/shell/message/recall`，编辑走 `POST /v1/shell/message/edit`，H5 和 CLI/TUI 读侧投影都保留审计记录并返回 `is_recalled/recalled_by/recalled_at_ms` 与 `is_edited/edited_by/edited_at_ms`
+- H5 实时读侧合同优先使用 `GET /v1/shell/events?resident_id=<当前身份>` 的 SSE `shell-state` 事件，`ShellState` 带 `state_version` 供客户端判断快照变化；需要等待变化时可带 `after=<state_version>&wait_ms=<ms>`，网关会等待到版本变化或超时，超时无变化时返回同版本快照和 `shell-heartbeat`，客户端按最新 `state_version` 重连；写侧仍走 `POST /v1/shell/message`，成功回执必须带 `delivery_status="delivered"`、`message_id`、`delivered_at_ms`、`sender` 和规范化 `text`，可选 `reply_to_message_id` 用于微信式回复引用；后续状态投影里的同条消息也会带 `delivery_status="delivered"`；撤回走 `POST /v1/shell/message/recall`，编辑走 `POST /v1/shell/message/edit`，H5 和 CLI/TUI 读侧投影都保留审计记录并返回 `is_recalled/recalled_by/recalled_at_ms` 与 `is_edited/edited_by/edited_at_ms`
 - H5 与 CLI 写入统一使用 gateway 文本合同：正文先 trim，trim 后必须为 1-2000 字符；空白消息和超长消息直接由 gateway 返回失败
 - `user.html` 只保留为旧链接兼容入口，不再展示独立住宅 UI；它会保留 query 参数并跳转到 `creative.html`
 - `auth / world / governance` 这些附加 workspace 现在只在非 `user` 页面暴露
@@ -183,9 +188,9 @@ The first 城邦 can act as a seed city early on, but the architecture should no
 
 Key references:
 
-- [`docs/PRODUCT_CHARTER.md`](docs/PRODUCT_CHARTER.md)
-- [`docs/WORLD_CITY_MODEL.md`](docs/WORLD_CITY_MODEL.md)
-- [`docs/WORLD_CITY_API.md`](docs/WORLD_CITY_API.md)
+- [docs/PRODUCT_CHARTER.md](docs/PRODUCT_CHARTER.md)
+- [docs/WORLD_CITY_MODEL.md](docs/WORLD_CITY_MODEL.md)
+- [docs/WORLD_CITY_API.md](docs/WORLD_CITY_API.md)
 - [docs/WORLD_SQUARE_AND_SAFETY.md](docs/WORLD_SQUARE_AND_SAFETY.md)
 - [docs/WAKU_GATEWAY_PROTOCOL.md](docs/WAKU_GATEWAY_PROTOCOL.md)
 - [docs/MLS_SKELETON.md](docs/MLS_SKELETON.md)
@@ -236,7 +241,7 @@ Current state already includes:
 - world snapshot bundle endpoint with checksum metadata for mirror nodes and cached clients
 - H5 world layer that now surfaces directory entries, mirrored sources, notices, and safety advisories
 - release-side helper scripts for preflight, packaging, and server installation
-- unified local release gate now covers CLI, auth, resident, web shell, and terminal smoke in one entrypoint
+- unified local release gate now covers CLI, auth, resident, public/direct shell, web shell, and terminal smoke in one entrypoint
 
 ## 当前 MVP 边界
 

@@ -78,6 +78,7 @@ impl GatewayRuntime {
         PersistedAuthState {
             registrations: self.registrations.clone(),
             email_otp_challenges: self.email_otp_challenges.clone(),
+            auth_sessions: self.auth_sessions.clone(),
         }
     }
 
@@ -101,6 +102,7 @@ impl GatewayRuntime {
             .map_err(|error| format!("decode auth state failed: {error}"))?;
         self.registrations = snapshot.registrations;
         self.email_otp_challenges = snapshot.email_otp_challenges;
+        self.auth_sessions = snapshot.auth_sessions;
         Ok(())
     }
 

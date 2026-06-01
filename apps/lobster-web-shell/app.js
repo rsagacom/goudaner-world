@@ -1,9 +1,209 @@
 import { computeComposerAvailability } from "./composer-state.js";
+import { composerStatusState } from "./shell-composer.js";
+import {
+  createChatDetailCardMetaRow,
+  createDetailRow,
+  createDetailSection,
+  createLine,
+  createMetaChip,
+  createOverviewMetric,
+  createPill,
+  createStageChip,
+  setDatasetFlag,
+  setInlineStyle,
+} from "./shell-dom-helpers.js";
+import {
+  gatewayErrorMessage,
+  localizedRuntimeError,
+} from "./shell-errors.js";
+import {
+  gatewayJsonHeaders,
+  gatewayQueryParam,
+  gatewayShellEventsUrl as buildGatewayShellEventsUrl,
+  gatewayShellStateUrl as buildGatewayShellStateUrl,
+  resolveGatewayUrlCandidate,
+} from "./shell-gateway.js";
+import {
+  displayCityDescription,
+  displayCityTitle,
+  displayWorldTitle,
+  translateAdvisoryAction,
+  translateFederationPolicy,
+  translateMembershipState,
+  translatePortability,
+  translateProviderHealth,
+  translateProviderMode,
+  translateReportStatus,
+  translateRole,
+  translateRoomKind,
+  translateRoomKindForShellPage,
+  translateSeverity,
+  translateSourceKind,
+  translateSubjectKind,
+  translateTargetKind,
+  translateTrustState,
+} from "./shell-labels.js";
+import {
+  visiblePendingEchoesForRoomData,
+} from "./shell-message-state.js";
+import {
+  escapeHtml,
+  formatDateTime,
+  isSystemSender,
+  messageAvatarTone,
+  messageRoleLabel,
+  messageStableId,
+  messageThreadKind,
+} from "./shell-message-render.js";
+import {
+  quickActionDraftStatusCopy,
+  quickActionIntensity,
+  quickActionOverviewCtaLabel,
+  quickActionOverviewSummary,
+  quickActionStage,
+  quickActionStateStages,
+  quickActionStatusCopy,
+  quickActionTone,
+} from "./shell-quick-action-labels.js";
+import {
+  QUICK_ACTION_BLUEPRINTS,
+  QUICK_ACTION_INLINE_FIELD_PRIORITY,
+  QUICK_ACTION_INLINE_STATE_FIELD_PRIORITY,
+  quickActionWorkflowTemplate as _quickActionWorkflowTemplate,
+} from "./shell-quick-action-templates.js";
+import {
+  normalizeQuickActionFieldLabel,
+  normalizeQuickActionStructured,
+  parseStructuredQuickActionMessage,
+  quickActionInlinePreviewActionHint,
+  quickActionInlinePreviewActionLabels,
+  quickActionInlinePreviewActionOrder,
+  quickActionInlinePreviewFieldSets,
+  quickActionInlinePreviewFields,
+  quickActionPreviewFieldViewLabel,
+  quickActionPreviewHistoryDescription,
+  quickActionPreviewHistoryLabel,
+  quickActionPreviewHistorySummary,
+  quickActionPreviewPrimaryField,
+  quickActionPreviewPrimaryFieldText,
+  quickActionPreviewRoundLabel,
+  quickActionPreviewStructuredViews,
+  quickActionWorkflowStructured,
+} from "./shell-quick-action-preview.js";
+import {
+  composerHeroChipsData,
+  composerHeroKicker,
+  composerHeroNote,
+  composerHeroTitle,
+  composerMetaBaseStatus,
+  composerMetaQuickHint,
+  roomLastActivity as _roomLastActivity,
+  roomPreview as _roomPreview,
+} from "./shell-room-render.js";
+import {
+  quickActionAdvanceLabel,
+  quickActionContract,
+  quickActionContractStateTemplate,
+  quickActionTemplate,
+  quickActionWorkflowTemplate,
+  resetRoomQuickActions,
+  roomQuickAction,
+  setRoomQuickAction,
+  setStateGetter,
+} from "./shell-quick-actions.js";
+import {
+  hasAnyShellPayload,
+  hasConversationShellPayload,
+  humanMembership,
+  joinOrFallback,
+  normalizeShellMessages,
+} from "./shell-payload.js";
+import {
+  contractConversationMap,
+  mergeRoomWithContract,
+  synthesizeRoomsFromContracts,
+} from "./shell-state-normalize.js";
+import {
+  initSceneRuntime,
+} from "./shell-scene-runtime.js";
+import {
+  getAuthSession,
+  getSessionToken,
+  initAuth,
+  loadAuthDraft as loadAuthDraftMod,
+  persistAuthDraft as persistAuthDraftMod,
+  residentGatewayLoginRequired as _residentGatewayLoginRequired,
+  setAuthStatus as setAuthStatusMod,
+  updateAuthFormState as updateAuthFormStateMod,
+  updateResidentLoginSurface as applyResidentLoginSurface,
+  handleGatewayAuthFailure as handleGatewayAuthFailureMod,
+  requestEmailOtp as requestEmailOtpMod,
+  verifyEmailOtp as verifyEmailOtpMod,
+} from "./shell-auth.js";
+import {
+  caretakerNotificationCount,
+  caretakerPendingCount,
+  caretakerProfile,
+  caretakerStatusLine,
+  detailCardProfile,
+  inlineActionProfile,
+  portraitProjection,
+  stageProjection,
+  workflowProfile,
+} from "./shell-room-profiles.js";
+import {
+  applyLocalTimeOfDayState,
+  availableWorkspacesForShellMode,
+  currentShellPage,
+  defaultIdentityForShellMode,
+  defaultWorkspaceForShellMode,
+  normalizeProviderConnectionState,
+  parseStoredObject,
+  providerIndicatesGatewayOffline,
+  resolveShellMode,
+  safeLocalStorageGet,
+  safeLocalStorageSet,
+  scopedShellStorageKey,
+  setNodeText,
+  shellModeConfig,
+  translateDeliveryMode,
+  translateProviderConnectionState,
+  translateWorkspace,
+  translateShellMode,
+} from "./shell-shared.js";
+import {
+  workspaceStorageKey as _workspaceStorageKey,
+  chatPaneStorageKey as _chatPaneStorageKey,
+  roomReadMarkersStorageKey as _roomReadMarkersStorageKey,
+  roomDraftsStorageKey as _roomDraftsStorageKey,
+  roomQuickStatesStorageKey as _roomQuickStatesStorageKey,
+  roomQuickSnapshotsStorageKey as _roomQuickSnapshotsStorageKey,
+} from "./shell-storage-keys.js";
 import {
   buildRoomVisualModel,
   renderPortraitCanvas,
   renderStageCanvas,
 } from "./pretext-stage.js";
+import {
+  badgeToken as _badgeToken,
+  createRoomUnreadBadgeNode,
+  defaultActiveRoomId as _defaultActiveRoomId,
+  filteredRooms as _filteredRooms,
+  initRail,
+  latestRoomMessageLike as _latestRoomMessageLike,
+  roomActivityTime as _roomActivityTime,
+  roomAvatarSpec,
+  roomButtonClassSpec,
+  roomEmptyStateSpec,
+  roomStatsSpec,
+  roomToolbarNoteSpec,
+  roomTitleStackSpec,
+  roomTopMetaSpec,
+  roomDisplayPeer as _roomDisplayPeer,
+  roomGroupBlueprints as _roomGroupBlueprints,
+  roomKind as _roomKind,
+  roomThreadHeadline as _roomThreadHeadline,
+} from "./shell-room-rail.js";
 
 const DEFAULT_BOOTSTRAP = {
   host: {
@@ -199,59 +399,6 @@ const SAMPLE_STATE = {
   ],
 };
 
-function caretakerProfile(room) {
-  if (!room || !room.caretaker || typeof room.caretaker !== "object") return null;
-  return room.caretaker;
-}
-
-function detailCardProfile(room) {
-  if (!room || !room.detail_card || typeof room.detail_card !== "object") return null;
-  return room.detail_card;
-}
-
-function stageProjection(room) {
-  if (!room || !room.stage_projection || typeof room.stage_projection !== "object") return null;
-  return room.stage_projection;
-}
-
-function portraitProjection(room) {
-  if (!room || !room.portrait_projection || typeof room.portrait_projection !== "object") return null;
-  return room.portrait_projection;
-}
-
-function workflowProfile(room) {
-  if (!room || !room.workflow || typeof room.workflow !== "object") return null;
-  return room.workflow;
-}
-
-function inlineActionProfiles(room) {
-  return Array.isArray(room?.inline_actions) ? room.inline_actions.filter(Boolean) : [];
-}
-
-function inlineActionProfile(room, role) {
-  return inlineActionProfiles(room).find((item) => item?.role === role) || null;
-}
-
-function caretakerPendingCount(room) {
-  const caretaker = caretakerProfile(room);
-  if (!caretaker) return 0;
-  return Number(caretaker.pending_visitors || caretaker.messages?.length || 0) || 0;
-}
-
-function caretakerNotificationCount(room) {
-  const caretaker = caretakerProfile(room);
-  if (!caretaker) return 0;
-  return Array.isArray(caretaker.notifications) ? caretaker.notifications.length : 0;
-}
-
-function caretakerStatusLine(room) {
-  const caretaker = caretakerProfile(room);
-  if (!caretaker) return "未植入";
-  const patrol = caretaker.patrol || {};
-  const parts = [caretaker.status, patrol.mode, patrol.last_check].filter(Boolean);
-  return joinOrFallback(parts, "在线值守");
-}
-
 function roomStageSummary(room) {
   if (!room) return "先选一个会话，房间场景会自动接上。";
   const stage = stageProjection(room);
@@ -328,146 +475,6 @@ function roomStagePortraitChips(room) {
     }
   }
   return chips;
-}
-
-function setDatasetFlag(node, key, value) {
-  if (!node?.dataset) return;
-  if (value == null || value === "") {
-    delete node.dataset[key];
-    return;
-  }
-  node.dataset[key] = String(value);
-}
-
-const QUICK_ACTION_BLUEPRINTS = {
-  "续聊": {
-    template: "续聊：",
-  },
-  "私聊": {
-    template: "私聊：",
-  },
-  "整理": {
-    template: ["整理：", "- 目标：", "- 待办：", "- 风险："].join("\n"),
-  },
-  "留条": {
-    template: ["留条：", "- 留给：", "- 内容：", "- 提醒："].join("\n"),
-  },
-  "委托": {
-    template: ["委托：", "- 需求：", "- 截止：", "- 交付："].join("\n"),
-  },
-  "交易": {
-    template: ["交易：", "- 标的：", "- 数量：", "- 备注："].join("\n"),
-  },
-};
-
-const QUICK_ACTION_INLINE_FIELD_PRIORITY = {
-  "整理": ["目标", "待办"],
-  "留条": ["留给", "内容"],
-  "委托": ["需求", "截止"],
-  "交易": ["标的", "数量"],
-};
-
-const QUICK_ACTION_INLINE_STATE_FIELD_PRIORITY = {
-  "整理": {
-    "已归档": ["回看", "新补充"],
-  },
-  "留条": {
-    "已补充": ["补充", "下一步"],
-  },
-  "委托": {
-    "已回执": ["回执", "待确认"],
-    "已完成": ["新需求", "截止"],
-  },
-  "交易": {
-    "已确认": ["结果", "待结清"],
-    "已结清": ["新标的", "数量"],
-  },
-};
-
-function conversationShellActionTemplates() {
-  const templates = state?.conversation_shell?.action_templates;
-  return Array.isArray(templates) ? templates.filter(Boolean) : [];
-}
-
-function quickActionContract(action) {
-  if (!action) return null;
-  return (
-    conversationShellActionTemplates().find(
-      (item) => typeof item?.action === "string" && item.action.trim() === action,
-    ) || null
-  );
-}
-
-function quickActionContractStateTemplate(action, state = "") {
-  if (!action || !state) return null;
-  const contract = quickActionContract(action);
-  if (!Array.isArray(contract?.state_templates)) return null;
-  return (
-    contract.state_templates.find(
-      (item) => typeof item?.state === "string" && item.state.trim() === state,
-    ) || null
-  );
-}
-
-function quickActionTemplate(action) {
-  if (!action) return "";
-  const contractTemplate = quickActionContract(action)?.draft_template;
-  if (typeof contractTemplate === "string" && contractTemplate.trim()) {
-    return contractTemplate;
-  }
-  return QUICK_ACTION_BLUEPRINTS[action]?.template || `${action}：`;
-}
-
-function quickActionWorkflowTemplate(action, state = "") {
-  const stateTemplate = quickActionContractStateTemplate(action, state)?.draft_template;
-  if (typeof stateTemplate === "string" && stateTemplate.trim()) {
-    return stateTemplate;
-  }
-  switch (action) {
-    case "整理":
-      if (state === "已归档") {
-        return ["整理：", "- 回看：", "- 新补充：", "- 风险："].join("\n");
-      }
-      return quickActionTemplate(action);
-    case "留条":
-      if (state === "已补充") {
-        return ["留条：", "- 留给：", "- 补充：", "- 下一步："].join("\n");
-      }
-      return quickActionTemplate(action);
-    case "委托":
-      if (state === "已完成") {
-        return ["委托：", "- 新需求：", "- 截止：", "- 交付："].join("\n");
-      }
-      if (state === "已回执") {
-        return ["委托：", "- 回执：", "- 待确认：", "- 下一步："].join("\n");
-      }
-      return quickActionTemplate(action);
-    case "交易":
-      if (state === "已结清") {
-        return ["交易：", "- 新标的：", "- 数量：", "- 备注："].join("\n");
-      }
-      if (state === "已确认") {
-        return ["交易：", "- 结果：", "- 待结清：", "- 备注："].join("\n");
-      }
-      return quickActionTemplate(action);
-    default:
-      return quickActionTemplate(action);
-  }
-}
-
-function roomQuickAction(roomId) {
-  if (!roomId) return "";
-  const value = roomQuickActions?.[roomId];
-  return typeof value === "string" ? value : "";
-}
-
-function setRoomQuickAction(roomId, action = "") {
-  if (!roomId) return;
-  if (!action) {
-    delete roomQuickActions[roomId];
-    return;
-  }
-  roomQuickActions[roomId] = action;
 }
 
 function appendRoomQuickStateAdvanceButton(actions, room, options = {}) {
@@ -555,9 +562,120 @@ function userRoomProjection(room, visual) {
   };
 }
 
+const USER_SCENE_IMAGE_LAYER_PRESETS = new Map([
+  ["contract-private-room", "assets/pixel/composed/creative-room-scene-v2-256.png"],
+  ["contract-square-night", "assets/pixel/composed/hub-main-city-scene-v1-256.png"],
+  ["creative-room", "assets/pixel/composed/creative-room-scene-v2-256.png"],
+  ["main-city", "assets/pixel/composed/hub-main-city-scene-v1-256.png"],
+]);
+
+const USER_SCENE_IMAGE_LAYER_MOBILE_PRESETS = new Map([
+  ["contract-private-room", "assets/pixel/composed/creative-room-scene-v2-mobile-256.png"],
+  ["contract-square-night", "assets/pixel/composed/hub-main-city-scene-v1-mobile-256.png"],
+  ["creative-room", "assets/pixel/composed/creative-room-scene-v2-mobile-256.png"],
+  ["main-city", "assets/pixel/composed/hub-main-city-scene-v1-mobile-256.png"],
+]);
+
+const USER_SCENE_IMAGE_LAYER_DAY_PRESETS = new Map([
+  ["contract-private-room", "assets/pixel/composed/creative-room-scene-v2-day-256.png"],
+  ["contract-square-night", "assets/pixel/composed/hub-main-city-scene-v1-day-256.png"],
+  ["creative-room", "assets/pixel/composed/creative-room-scene-v2-day-256.png"],
+  ["main-city", "assets/pixel/composed/hub-main-city-scene-v1-day-256.png"],
+]);
+
+const USER_SCENE_IMAGE_LAYER_MOBILE_DAY_PRESETS = new Map([
+  ["contract-private-room", "assets/pixel/composed/creative-room-scene-v2-mobile-day-256.png"],
+  ["contract-square-night", "assets/pixel/composed/hub-main-city-scene-v1-mobile-day-256.png"],
+  ["creative-room", "assets/pixel/composed/creative-room-scene-v2-mobile-day-256.png"],
+  ["main-city", "assets/pixel/composed/hub-main-city-scene-v1-mobile-day-256.png"],
+]);
+
+const DAY_SCENE_RUNTIME_URLS = new Map([
+  ["assets/pixel/composed/creative-room-scene-v2-256.png", "assets/pixel/composed/creative-room-scene-v2-day-256.png"],
+  ["assets/pixel/composed/creative-room-scene-v2-mobile-256.png", "assets/pixel/composed/creative-room-scene-v2-mobile-day-256.png"],
+  ["assets/pixel/composed/hub-main-city-scene-v1-256.png", "assets/pixel/composed/hub-main-city-scene-v1-day-256.png"],
+  ["assets/pixel/composed/hub-main-city-scene-v1-mobile-256.png", "assets/pixel/composed/hub-main-city-scene-v1-mobile-day-256.png"],
+]);
+
+const MOBILE_SCENE_RUNTIME_URLS = new Map([
+  ["assets/pixel/composed/creative-room-scene-v2-256.png", "assets/pixel/composed/creative-room-scene-v2-mobile-256.png"],
+  ["assets/pixel/composed/creative-room-scene-v2-day-256.png", "assets/pixel/composed/creative-room-scene-v2-mobile-day-256.png"],
+  ["assets/pixel/composed/hub-main-city-scene-v1-256.png", "assets/pixel/composed/hub-main-city-scene-v1-mobile-256.png"],
+  ["assets/pixel/composed/hub-main-city-scene-v1-day-256.png", "assets/pixel/composed/hub-main-city-scene-v1-mobile-day-256.png"],
+]);
+
+function presetImageLayerUrl(preset) {
+  const key = String(preset || "").trim();
+  if (!key) return "";
+  const isMobile = Boolean(globalThis.window?.matchMedia?.("(max-width: 820px)")?.matches);
+  if (globalThis.document?.body?.dataset?.timeOfDay === "day") {
+    const dayMap = isMobile ? USER_SCENE_IMAGE_LAYER_MOBILE_DAY_PRESETS : USER_SCENE_IMAGE_LAYER_DAY_PRESETS;
+    return dayMap.get(key) || USER_SCENE_IMAGE_LAYER_DAY_PRESETS.get(key) || USER_SCENE_IMAGE_LAYER_PRESETS.get(key) || "";
+  }
+  const nightMap = isMobile ? USER_SCENE_IMAGE_LAYER_MOBILE_PRESETS : USER_SCENE_IMAGE_LAYER_PRESETS;
+  return nightMap.get(key) || USER_SCENE_IMAGE_LAYER_PRESETS.get(key) || "";
+}
+
+function timeAdjustedRuntimeSceneUrl(candidate) {
+  const raw = String(candidate || "").trim();
+  if (!raw) return "";
+  if (!raw.startsWith("assets/")) return raw;
+  const isMobile = Boolean(globalThis.window?.matchMedia?.("(max-width: 820px)")?.matches);
+  const dayCandidate =
+    globalThis.document?.body?.dataset?.timeOfDay === "day"
+      ? DAY_SCENE_RUNTIME_URLS.get(raw) || raw
+      : raw;
+  return isMobile ? MOBILE_SCENE_RUNTIME_URLS.get(dayCandidate) || dayCandidate : dayCandidate;
+}
+
+function imageLayerUrl(imageLayer) {
+  if (!imageLayer) return "";
+  const directUrl =
+    imageLayer.url ||
+    imageLayer.src ||
+    imageLayer.asset_url ||
+    imageLayer.background_url ||
+    imageLayer.image_url ||
+    "";
+  const candidate = timeAdjustedRuntimeSceneUrl(directUrl || presetImageLayerUrl(imageLayer.preset));
+  if (!candidate) return "";
+  if (/^(?:javascript|data):/i.test(candidate)) return "";
+  if (/^https?:\/\//i.test(candidate) || candidate.startsWith("./") || candidate.startsWith("/") || candidate.startsWith("assets/")) {
+    return candidate;
+  }
+  return "";
+}
+
+function applyUserSceneImageLayer(room) {
+  if (currentShellPage() !== "user") return;
+  const stage = document.querySelector(".creative-stage, .user-stage");
+  if (!stage) return;
+  const url = imageLayerUrl(room?.image_layer);
+  if (!url) {
+    if (typeof stage.style.removeProperty === "function") {
+      stage.style.removeProperty("--creative-scene-image");
+    } else {
+      stage.style["--creative-scene-image"] = "";
+    }
+    stage.removeAttribute("data-image-layer-id");
+    stage.removeAttribute("data-image-layer-preset");
+    return;
+  }
+  if (typeof stage.style.setProperty === "function") {
+    stage.style.setProperty("--creative-scene-image", `url(${JSON.stringify(url)})`);
+  } else {
+    stage.style["--creative-scene-image"] = `url(${JSON.stringify(url)})`;
+  }
+  if (room?.image_layer?.layer_id) stage.dataset.imageLayerId = room.image_layer.layer_id;
+  else stage.removeAttribute("data-image-layer-id");
+  if (room?.image_layer?.preset) stage.dataset.imageLayerPreset = room.image_layer.preset;
+  else stage.removeAttribute("data-image-layer-preset");
+}
+
 function syncUserRoomProjection(room, visual) {
   if (currentShellPage() !== "user") return;
   const projection = userRoomProjection(room, visual);
+  applyUserSceneImageLayer(room);
 
   setDatasetFlag(document.body, "roomVariant", projection.variant);
   setDatasetFlag(document.body, "roomMotif", projection.motif);
@@ -653,13 +771,6 @@ function userDetailCardProjection(room, visual, projection) {
   };
 }
 
-function createChatDetailCardMetaRow(label, value) {
-  const row = document.createElement("div");
-  row.className = "chat-detail-card-meta-row";
-  row.appendChild(createLine("chat-detail-card-meta-label", label));
-  row.appendChild(createLine("chat-detail-card-meta-value", value));
-  return row;
-}
 
 function seedComposerFromQuickAction(action, template = quickActionTemplate(action), options = {}) {
   if (!composerInputEl || composerInputEl.disabled || !activeRoomId) return;
@@ -795,23 +906,6 @@ function syncUserDetailCard(room, visual, projection) {
   }
 }
 
-function createStageChip(text, tone = "muted") {
-  const chip = document.createElement("div");
-  chip.className = "stage-chip";
-  chip.dataset.tone = tone;
-  chip.textContent = text;
-  return chip;
-}
-
-function setInlineStyle(node, property, value, important = false) {
-  if (!node?.style) return;
-  if (typeof node.style.setProperty === "function") {
-    node.style.setProperty(property, value, important ? "important" : "");
-    return;
-  }
-  const camelProperty = property.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
-  node.style[camelProperty] = value;
-}
 
 function ensureUserSceneChrome() {
   if (currentShellPage() !== "user") return;
@@ -1118,6 +1212,7 @@ const governanceAdminForms = [
 
 let bootstrap = DEFAULT_BOOTSTRAP;
 let state = structuredClone(SAMPLE_STATE);
+setStateGetter(() => state);
 let shellMode = "unified";
 let governance = {
   world: null,
@@ -1146,7 +1241,6 @@ let roomReadMarkers = {};
 let roomDrafts = {};
 let roomSendErrors = {};
 let pendingMessageEchoes = {};
-let roomQuickActions = {};
 let roomQuickStates = {};
 let roomQuickStatePreviews = {};
 let roomQuickSnapshots = {};
@@ -1155,14 +1249,8 @@ let lastRefreshAtMs = null;
 let lastRefreshErrorMessage = "";
 let lastForegroundRefreshAtMs = 0;
 let isSendingMessage = false;
+let editingMessageTarget = null;
 let followTimelineToLatest = false;
-let authSession = {
-  challengeId: null,
-  maskedEmail: null,
-  expiresAtMs: null,
-  deliveryMode: null,
-};
-let sessionToken = null;
 let residentLoginDismissed = false;
 let provider = {
   mode: "unknown",
@@ -1177,7 +1265,7 @@ let chatFocusMode = false;
 let chatFocusToggleButtonEl = null;
 let workspaceNavEl = null;
 let workspaceTabs = [];
-let roomSearchInputEl = null;
+let roomSearchInputEl = document.querySelector("#room-search-input");
 let roomToolbarNoteEl = null;
 let roomFilterButtons = [];
 let conversationOverviewEl = null;
@@ -1195,122 +1283,13 @@ let composerMetaEl = null;
 let lastSentMessage = "";
 let lastComposerKeyboardSubmitAt = 0;
 
-function currentShellPage() {
-  return document.body?.dataset?.shellPage || "hub";
-}
-
-function localTimeOfDay(date = new Date()) {
-  const hour = date.getHours();
-  return hour >= 6 && hour < 18 ? "day" : "night";
-}
-
-function applyLocalTimeOfDayState() {
-  if (!document.body || document.body.dataset.timeOfDay) return;
-  document.body.dataset.timeOfDay = localTimeOfDay();
-}
-
 applyLocalTimeOfDayState();
 
 function userShellProjection() {
   return currentShellPage() === "user" || document.body?.dataset?.residentLogin === "enabled";
 }
 
-function resolveShellMode() {
-  const fixed = (document.body?.dataset?.defaultShellMode || "").trim().toLowerCase();
-  if (fixed === "user" || fixed === "admin" || fixed === "unified") {
-    return fixed;
-  }
-  const url = new URL(window.location.href);
-  const mode = (url.searchParams.get("mode") || "").trim().toLowerCase();
-  if (mode === "user" || mode === "admin") {
-    return mode;
-  }
-  return "unified";
-}
-
-function shellModeConfig(mode) {
-  switch (mode) {
-    case "user":
-      return {
-        eyebrow: "龙虾聊天 · 房间聊天",
-        title: "房间内聊天主界面",
-        hero:
-          "左边放会话，右边直接进房间聊；把房间外的工具收进边缘，不抢主聊的注意力。",
-        guide: [
-          "左侧先选会话，再回到中间直接开口。",
-          "回车发送，Shift+Enter 换行，ArrowUp 拉回上一句。",
-          "没接网关也能先聊，本地预览会保持在当前会话。",
-          "房间外的工具都收在边缘，不抢第一屏。",
-        ],
-      };
-    case "admin":
-      return {
-        eyebrow: "龙虾聊天 · 管理后台",
-        title: "左侧选工具，中间处理当前事务",
-        hero:
-          "后台按会话、居民、房间、安全、公告、世界和系统分组；日常先处理会话，高风险动作默认收起。",
-        guide: [
-          "先看当前会话，再决定是否要发公告或处理安全动作。",
-          "左侧目录负责找工具，右侧只显示当前对象相关动作。",
-          "高级世界管理和高风险动作默认收起。",
-          "群聊、私聊和后台动作都围绕当前窗口。",
-        ],
-      };
-    default:
-      return {
-        eyebrow: "龙虾聊天 · 城市外世界页",
-        title: "城市外世界页",
-        hero:
-          "把主聊放在中间，把城市外壳按来源、城市、公告、安全、身份顺序排开。",
-        guide: [
-          "1. 接入来源，确认消息从哪里来。",
-          "2. 城市和房间，按层级把对象放对位置。",
-          "3. 公告、安全、审查和身份，各自归类。",
-          "4. 每个栏目都先写用途，再放操作项。",
-        ],
-      };
-  }
-}
-
-function translateShellMode(mode) {
-  switch (mode) {
-    case "user":
-      return "房间聊天";
-    case "admin":
-      return "管理后台";
-    default:
-      return "城市外世界页";
-  }
-}
-
-function defaultIdentityForShellMode(mode) {
-  switch (mode) {
-    case "user":
-      return "访客";
-    case "admin":
-      return "rsaga";
-    default:
-      return "builder";
-  }
-}
-
-function defaultActiveRoomId(rooms = []) {
-  const preferred = document.body?.dataset?.defaultRoomId;
-  if (preferred && rooms.some((room) => room.id === preferred)) {
-    return preferred;
-  }
-  const shellVariant = document.body?.dataset?.shellVariant;
-  if (shellVariant === "creative-terminal") {
-    return rooms.find((room) => roomKind(room) === "direct")?.id ?? rooms[0]?.id ?? null;
-  }
-  if (shellVariant === "public-square") {
-    return rooms.find((room) => room.id === "room:world:lobby")?.id
-      ?? rooms.find((room) => roomKind(room) === "public")?.id
-      ?? rooms[0]?.id
-      ?? null;
-  }
-  return rooms[0]?.id ?? null;
-}
+function defaultActiveRoomId(rooms = []) { return _defaultActiveRoomId(rooms); }
 
 function applyShellMode() {
   shellMode = resolveShellMode();
@@ -1376,28 +1355,6 @@ function updateShellEntryCards(mode) {
     } else {
       card.removeAttribute("aria-current");
     }
-  }
-}
-
-function safeLocalStorageGet(key) {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function safeLocalStorageSet(key, value) {
-  try {
-    window.localStorage.setItem(key, value);
-  } catch {
-    // ignore storage failures
-  }
-}
-
-function setNodeText(node, text) {
-  if (node) {
-    node.textContent = text;
   }
 }
 
@@ -1475,52 +1432,12 @@ function syncChatFocusWithWorkspace() {
   }
 }
 
-function workspaceStorageKey() {
-  return `lobster-workspace:${currentShellPage()}:${shellMode}`;
-}
-
-function chatPaneStorageKey() {
-  return `lobster-chat-pane:${currentShellPage()}:${shellMode}`;
-}
-
-function roomReadMarkersStorageKey() {
-  return `lobster-room-read-markers:${currentShellPage()}:${shellMode}`;
-}
-
-function roomDraftsStorageKey() {
-  return `lobster-room-drafts:${currentShellPage()}:${shellMode}`;
-}
-
-function roomQuickStatesStorageKey() {
-  return `lobster-room-quick-states:${currentShellPage()}:${shellMode}`;
-}
-
-function roomQuickSnapshotsStorageKey() {
-  return `lobster-room-quick-snapshots:${currentShellPage()}:${shellMode}`;
-}
-
-function defaultWorkspaceForShellMode(mode) {
-  return "chat";
-}
-
-function availableWorkspacesForShellMode(mode) {
-  return mode === "user"
-    ? ["chat"]
-    : ["chat", "world", "auth", "governance"];
-}
-
-function translateWorkspace(workspace) {
-  switch (workspace) {
-    case "world":
-      return "广场";
-    case "auth":
-      return "身份";
-    case "governance":
-      return "后台";
-    default:
-      return "聊天";
-  }
-}
+function workspaceStorageKey()       { return _workspaceStorageKey(currentShellPage(), shellMode); }
+function chatPaneStorageKey()         { return _chatPaneStorageKey(currentShellPage(), shellMode); }
+function roomReadMarkersStorageKey()  { return _roomReadMarkersStorageKey(currentShellPage(), shellMode); }
+function roomDraftsStorageKey()       { return _roomDraftsStorageKey(currentShellPage(), shellMode); }
+function roomQuickStatesStorageKey()  { return _roomQuickStatesStorageKey(currentShellPage(), shellMode); }
+function roomQuickSnapshotsStorageKey() { return _roomQuickSnapshotsStorageKey(currentShellPage(), shellMode); }
 
 function resolveWorkspace() {
   const shellPage = currentShellPage();
@@ -1556,47 +1473,19 @@ function resolveChatPaneMode() {
 }
 
 function loadRoomReadMarkers() {
-  try {
-    const raw = safeLocalStorageGet(roomReadMarkersStorageKey());
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
+  return parseStoredObject(safeLocalStorageGet(roomReadMarkersStorageKey()));
 }
 
 function loadRoomDrafts() {
-  try {
-    const raw = safeLocalStorageGet(roomDraftsStorageKey());
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
+  return parseStoredObject(safeLocalStorageGet(roomDraftsStorageKey()));
 }
 
 function loadRoomQuickStates() {
-  try {
-    const raw = safeLocalStorageGet(roomQuickStatesStorageKey());
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
+  return parseStoredObject(safeLocalStorageGet(roomQuickStatesStorageKey()));
 }
 
 function loadRoomQuickSnapshots() {
-  try {
-    const raw = safeLocalStorageGet(roomQuickSnapshotsStorageKey());
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
+  return parseStoredObject(safeLocalStorageGet(roomQuickSnapshotsStorageKey()));
 }
 
 function persistRoomReadMarkers() {
@@ -1639,40 +1528,8 @@ function pendingEchoesForRoom(roomId) {
   return Array.isArray(pendingMessageEchoes?.[roomId]) ? pendingMessageEchoes[roomId] : [];
 }
 
-function normalizedMessageText(value) {
-  return typeof value === "string" ? value.trim() : "";
-}
-
-function messageMatchesPendingEcho(message, pending) {
-  if (!message || !pending) return false;
-  return (
-    normalizedMessageText(message.sender) === normalizedMessageText(pending.sender) &&
-    normalizedMessageText(message.text) === normalizedMessageText(pending.text) &&
-    normalizedMessageText(message.quick_action) === normalizedMessageText(pending.quick_action)
-  );
-}
-
-function messageIsDeliveredCopyOfPending(message, pending) {
-  if (!message || !pending) return false;
-  return (
-    message.delivery_status === "delivered" &&
-    normalizedMessageText(message.sender) === normalizedMessageText(pending.sender) &&
-    normalizedMessageText(message.text) === normalizedMessageText(pending.text)
-  );
-}
-
 function visiblePendingEchoesForRoom(room) {
-  if (!room?.id) return [];
-  const committed = Array.isArray(room.messages) ? room.messages : [];
-  return pendingEchoesForRoom(room.id).filter(
-    (pending) =>
-      pending.failed ||
-      !committed.some(
-        (message) =>
-          messageMatchesPendingEcho(message, pending) ||
-          messageIsDeliveredCopyOfPending(message, pending),
-      ),
-  );
+  return visiblePendingEchoesForRoomData(room, pendingEchoesForRoom(room?.id));
 }
 
 function visiblePendingEchoCount(room) {
@@ -1716,6 +1573,104 @@ function clearAllPendingEchoes() {
   pendingMessageEchoes = {};
 }
 
+// messageStableId moved to shell-message-render.js
+
+function clearMessageEditTarget({ clearInput = false } = {}) {
+  editingMessageTarget = null;
+  if (composerFormEl) {
+    delete composerFormEl.dataset.editingMessageId;
+    delete composerFormEl.dataset.editingRoomId;
+  }
+  if (clearInput && composerInputEl) {
+    composerInputEl.value = "";
+    autoSizeComposerInput();
+  }
+}
+
+function beginMessageEdit(room, message) {
+  const messageId = messageStableId(message);
+  if (!gatewayUrl || !room?.id || !messageId || message?.is_recalled) return;
+  editingMessageTarget = {
+    roomId: room.id,
+    messageId,
+    text: typeof message.text === "string" ? message.text : "",
+  };
+  activeRoomId = room.id;
+  if (composerFormEl) {
+    composerFormEl.dataset.editingMessageId = messageId;
+    composerFormEl.dataset.editingRoomId = room.id;
+  }
+  if (composerInputEl) {
+    composerInputEl.value = editingMessageTarget.text;
+    composerInputEl.dispatchEvent(new Event("input", { bubbles: true }));
+    requestAnimationFrame(() => {
+      composerInputEl?.focus({ preventScroll: true });
+      composerInputEl?.select?.();
+    });
+  }
+  updateComposerState();
+}
+
+async function recallCommittedMessage(room, message, button = null) {
+  const messageId = messageStableId(message);
+  if (!gatewayUrl || !room?.id || !messageId || message?.is_recalled) return false;
+  if (typeof window.confirm === "function" && !window.confirm("撤回这条消息？")) {
+    return false;
+  }
+  if (button) button.disabled = true;
+  try {
+    await recallMessage(room.id, messageId);
+    if (editingMessageTarget?.messageId === messageId) {
+      clearMessageEditTarget({ clearInput: true });
+    }
+    delete roomSendErrors[room.id];
+    renderRooms();
+    renderTimeline();
+    renderConversationOverview();
+    updateComposerState();
+    return true;
+  } catch (error) {
+    roomSendErrors[room.id] = localizedRuntimeError(error, "消息撤回失败");
+    refreshGatewayBadge();
+    renderRooms();
+    renderTimeline();
+    renderConversationOverview();
+    updateComposerState();
+    return false;
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+function createMessageOwnerActions(room, message, { isSelf, messageKind } = {}) {
+  const messageId = messageStableId(message);
+  if (!gatewayUrl || !isSelf || !messageId || message?.is_recalled || messageKind === "system") {
+    return null;
+  }
+  const actions = document.createElement("div");
+  actions.className = "message-actions";
+
+  const editButton = document.createElement("button");
+  editButton.type = "button";
+  editButton.className = "message-action";
+  editButton.dataset.messageAction = "edit";
+  editButton.textContent = "编辑";
+  editButton.addEventListener("click", () => beginMessageEdit(room, message));
+  actions.appendChild(editButton);
+
+  const recallButton = document.createElement("button");
+  recallButton.type = "button";
+  recallButton.className = "message-action message-action-danger";
+  recallButton.dataset.messageAction = "recall";
+  recallButton.textContent = "撤回";
+  recallButton.addEventListener("click", () => {
+    void recallCommittedMessage(room, message, recallButton);
+  });
+  actions.appendChild(recallButton);
+
+  return actions;
+}
+
 async function retryPendingEcho(roomId, echoId) {
   if (isSendingMessage) return false;
   const pending = pendingEchoesForRoom(roomId).find((item) => item.id === echoId);
@@ -1741,13 +1696,7 @@ async function retryPendingEcho(roomId, echoId) {
   }
 }
 
-function latestRoomMessageLike(room) {
-  if (!room) return null;
-  const committed = Array.isArray(room.messages) ? room.messages : [];
-  const pending = visiblePendingEchoesForRoom(room);
-  const combined = [...committed, ...pending];
-  return combined[combined.length - 1] || null;
-}
+function latestRoomMessageLike(room) { return _latestRoomMessageLike(room); }
 
 function latestStructuredQuickActionPreview(room, action = "", state = "", snapshotIndex = null) {
   if (!room || !action) return null;
@@ -1773,97 +1722,6 @@ function latestRoomQuickAction(room) {
   return typeof workflowAction === "string" ? workflowAction.trim() : "";
 }
 
-function quickActionStatusCopy(action) {
-  switch (action) {
-    case "整理":
-      return "当前窗口正在收拢目标、待办和风险。";
-    case "留条":
-      return "当前窗口保留了一条待补充的留言备注。";
-    case "委托":
-      return "当前窗口正在跟进需求、截止和交付。";
-    case "交易":
-      return "当前窗口正在记录标的、数量和备注。";
-    case "续聊":
-      return "当前窗口正沿着原话题继续往下聊。";
-    case "私聊":
-      return "当前窗口正按一对一沟通继续推进。";
-    default:
-      return action ? "当前窗口正按这个动作继续推进。" : "";
-  }
-}
-
-function quickActionTone(action) {
-  switch (action) {
-    case "整理":
-    case "留条":
-      return "accent";
-    case "委托":
-    case "交易":
-      return "warm";
-    case "续聊":
-    case "私聊":
-      return "muted";
-    default:
-      return "muted";
-  }
-}
-
-function quickActionIntensity(action) {
-  switch (action) {
-    case "委托":
-    case "交易":
-      return "strong";
-    case "整理":
-    case "留条":
-      return "steady";
-    case "续聊":
-    case "私聊":
-      return "soft";
-    default:
-      return "";
-  }
-}
-
-function quickActionOverviewSummary(action) {
-  switch (action) {
-    case "整理":
-      return "整理中：先补全目标、待办和风险。";
-    case "留条":
-      return "留条中：先记下背景、提醒和下一步。";
-    case "委托":
-      return "委托中：先确认需求、截止和交付。";
-    case "交易":
-      return "交易中：先核对标的、数量和备注。";
-    case "续聊":
-      return "续聊中：沿着原话题继续往下推进。";
-    case "私聊":
-      return "私聊中：保持一对一推进当前话题。";
-    default:
-      return "";
-  }
-}
-
-function quickActionOverviewCtaLabel(action, state = "") {
-  switch (action) {
-    case "整理":
-      return state === "已归档" ? "重开整理" : "继续整理";
-    case "留条":
-      return state === "已补充" ? "追加留条" : "补全留条";
-    case "委托":
-      if (state === "已完成") return "重开委托";
-      return state === "已回执" ? "补充委托" : "跟进委托";
-    case "交易":
-      if (state === "已结清") return "新建交易";
-      return state === "已确认" ? "补充交易" : "继续交易";
-    case "续聊":
-      return state === "已续上" ? "再续一句" : "继续续聊";
-    case "私聊":
-      return state === "已回复" ? "继续跟进" : "继续私聊";
-    default:
-      return "";
-  }
-}
-
 function quickActionSendLabel(action) {
   const contractSendLabel = quickActionContract(action)?.send_label;
   if (typeof contractSendLabel === "string" && contractSendLabel.trim()) {
@@ -1887,70 +1745,12 @@ function quickActionSendLabel(action) {
   }
 }
 
-function quickActionDraftStatusCopy(action, length) {
-  switch (action) {
-    case "整理":
-      return `整理草稿已暂存 · ${length} 字 · 发出后会落成结构化整理卡`;
-    case "留条":
-      return `留条草稿已暂存 · ${length} 字 · 发出后会落成结构化便条`;
-    case "委托":
-      return `委托草稿已暂存 · ${length} 字 · 发出后会落成结构化委托单`;
-    case "交易":
-      return `交易草稿已暂存 · ${length} 字 · 发出后会落成结构化交易卡`;
-    case "续聊":
-      return `续聊草稿已暂存 · ${length} 字`;
-    case "私聊":
-      return `私聊草稿已暂存 · ${length} 字`;
-    default:
-      return "";
-  }
-}
-
 function quickActionFollowUpLabel(action, state = "") {
   return quickActionStage(action, state)?.label || "";
 }
 
 function quickActionFollowUpCopy(action, state = "") {
   return quickActionStage(action, state)?.copy || "";
-}
-
-function quickActionStateStages(action) {
-  switch (action) {
-    case "整理":
-      return [
-        { label: "待归档", copy: "整理卡已发出，后续需要归档或继续补全。", advanceLabel: "标记已归档" },
-        { label: "已归档", copy: "整理卡已经归档，可以继续回看或重开新卡。" },
-      ];
-    case "留条":
-      return [
-        { label: "待补充", copy: "便条已留下，后续可以补充背景或提醒。", advanceLabel: "标记已补充" },
-        { label: "已补充", copy: "便条内容已经补齐，后续可按此继续处理。" },
-      ];
-    case "委托":
-      return [
-        { label: "待回执", copy: "委托单已发出，后续等待回执或补充交付。", advanceLabel: "标记已回执" },
-        { label: "已回执", copy: "委托已有回执，后续等待确认完成。", advanceLabel: "标记已完成" },
-        { label: "已完成", copy: "委托已经完成，本轮交付已收口。" },
-      ];
-    case "交易":
-      return [
-        { label: "待确认", copy: "交易卡已记录，后续需要确认执行结果。", advanceLabel: "标记已确认" },
-        { label: "已确认", copy: "交易结果已确认，后续等待结清。", advanceLabel: "标记已结清" },
-        { label: "已结清", copy: "交易已经结清，本轮记录可归档。" },
-      ];
-    case "续聊":
-      return [
-        { label: "进行中", copy: "当前话题仍在推进中，可继续往下聊。", advanceLabel: "标记已续上" },
-        { label: "已续上", copy: "这轮续聊已经接上，后续可自然回到普通聊天。" },
-      ];
-    case "私聊":
-      return [
-        { label: "待回复", copy: "一对一话题已经发起，后续等待对方回复。", advanceLabel: "标记已回复" },
-        { label: "已回复", copy: "私聊已经收到回复，可以继续推进后续话题。" },
-      ];
-    default:
-      return [];
-  }
 }
 
 function workflowProgressStageState(index, currentIndex) {
@@ -2057,28 +1857,6 @@ function latestRoomQuickSnapshotIndex(roomId, action = "", state = "") {
   return history.length ? history.length - 1 : -1;
 }
 
-function normalizeQuickActionStructured(structured, fallbackAction = "") {
-  if (!structured || !Array.isArray(structured.fields) || !structured.fields.length) return null;
-  const fields = structured.fields
-    .map((field) => ({
-      label: typeof field?.label === "string" ? field.label.trim() : "",
-      value: typeof field?.value === "string" && field.value.trim() ? field.value.trim() : "待补充",
-    }))
-    .filter((field) => field.label);
-  if (!fields.length) return null;
-  return {
-    action:
-      (typeof structured.action === "string" && structured.action.trim()) ||
-      (typeof fallbackAction === "string" ? fallbackAction.trim() : ""),
-    fields,
-    notes: Array.isArray(structured.notes)
-      ? structured.notes
-          .map((note) => (typeof note === "string" ? note.trim() : ""))
-          .filter(Boolean)
-      : [],
-  };
-}
-
 function quickActionStructuredDraft(structured, fallbackAction = "") {
   const normalized = normalizeQuickActionStructured(structured, fallbackAction);
   const action = normalized?.action || fallbackAction;
@@ -2165,11 +1943,6 @@ function resetRoomQuickState(roomId, action = "") {
   }
   setRoomQuickState(roomId, action, stages[0].label);
   return stages[0].label;
-}
-
-function quickActionStage(action, state = "") {
-  const stages = quickActionStateStages(action);
-  return stages.find((stage) => stage.label === state) || stages[0] || null;
 }
 
 function roomQuickStage(roomId, action) {
@@ -2348,9 +2121,6 @@ function nextQuickActionState(action, state = "") {
   return stages[index + 1].label;
 }
 
-function quickActionAdvanceLabel(action, state = "") {
-  return quickActionStage(action, state)?.advanceLabel || "";
-}
 
 function roomQuickPreviewSummary(room) {
   const preview = resolveRoomQuickPreview(room);
@@ -2401,10 +2171,6 @@ function resolveRoomQuickPreview(room, action = latestRoomQuickAction(room)) {
     detailText: detailParts.join(" · "),
     summaryText: `阶段预览：${detailParts.join(" · ")}`,
   };
-}
-
-function quickActionPreviewFieldViewLabel(fieldView = "snapshot") {
-  return fieldView === "stage" ? "阶段字段" : "原始快照";
 }
 
 function resolveQuickActionPreviewView(preview, fieldView = "snapshot") {
@@ -2772,203 +2538,6 @@ function createQuickActionPreviewCard(action, previewState = "", structured = nu
 
   card.appendChild(sheet);
   return card;
-}
-
-function quickActionPreviewHistoryLabel(snapshot, index, historyLength) {
-  const prefix = quickActionPreviewRoundLabel(index, historyLength);
-  const summary = quickActionPreviewHistorySummary(snapshot);
-  return summary ? `${prefix} · ${summary}` : prefix;
-}
-
-function quickActionPreviewHistoryDescription(snapshot, index, historyLength) {
-  const prefix = quickActionPreviewRoundLabel(index, historyLength, { includeLatestIndex: true });
-  const summary = quickActionPreviewHistorySummary(snapshot);
-  return summary ? `${prefix} · ${summary}` : prefix;
-}
-
-function quickActionPreviewRoundLabel(index, historyLength, options = {}) {
-  if (!Number.isInteger(index) || index < 0 || !Number.isInteger(historyLength) || historyLength <= 0) {
-    return "";
-  }
-  if (index === historyLength - 1) {
-    return options.includeLatestIndex ? `最新轮（第${index + 1}轮）` : "最新轮";
-  }
-  return `第${index + 1}轮`;
-}
-
-function quickActionPreviewHistorySummary(snapshot) {
-  const firstField = Array.isArray(snapshot?.fields)
-    ? snapshot.fields.find((field) => typeof field?.label === "string" && field.label.trim())
-    : null;
-  if (!firstField) return "";
-  return String(firstField.label)
-    .replace(/^[\-\u2022\s]+/u, "")
-    .replace(/[：:]\s*$/u, "")
-    .trim();
-}
-
-function normalizeQuickActionFieldLabel(label = "") {
-  return String(label || "")
-    .replace(/^[\-\u2022\s]+/u, "")
-    .replace(/[：:]\s*$/u, "")
-    .trim();
-}
-
-function quickActionPreviewPrimaryField(structured) {
-  const firstField = Array.isArray(structured?.fields)
-    ? structured.fields.find((field) => typeof field?.label === "string" && field.label.trim())
-    : null;
-  if (!firstField) return null;
-  const label = normalizeQuickActionFieldLabel(firstField.label);
-  const value = String(firstField.value || "").trim();
-  if (!label && !value) return null;
-  return { label, value };
-}
-
-function quickActionInlinePreviewFields(action, structured, options = {}) {
-  const maxFields = Math.max(1, Number(options.maxFields) || 2);
-  if (!Array.isArray(structured?.fields) || !structured.fields.length) return [];
-  const normalizedFields = structured.fields
-    .map((field) => ({
-      label: normalizeQuickActionFieldLabel(field?.label),
-      value: String(field?.value || "").trim(),
-    }))
-    .filter((field) => field.label || field.value);
-  if (!normalizedFields.length) return [];
-
-  const selected = [];
-  const used = new Set();
-  const preferred =
-    (options.preferCurrentStage
-      ? QUICK_ACTION_INLINE_STATE_FIELD_PRIORITY[action]?.[options.state]
-      : null) ||
-    QUICK_ACTION_INLINE_FIELD_PRIORITY[action] ||
-    [];
-
-  if (options.preferCurrentStage && preferred.length) {
-    for (const preferredLabel of preferred.slice(0, maxFields)) {
-      const matchIndex = normalizedFields.findIndex(
-        (field, index) => !used.has(index) && field.label === preferredLabel,
-      );
-      if (matchIndex >= 0) {
-        selected.push(normalizedFields[matchIndex]);
-        used.add(matchIndex);
-      } else {
-        selected.push({ label: preferredLabel, value: "待补充" });
-      }
-    }
-    return selected;
-  }
-
-  for (const preferredLabel of preferred) {
-    const matchIndex = normalizedFields.findIndex(
-      (field, index) => !used.has(index) && field.label === preferredLabel,
-    );
-    if (matchIndex >= 0) {
-      selected.push(normalizedFields[matchIndex]);
-      used.add(matchIndex);
-    }
-    if (selected.length >= maxFields) return selected;
-  }
-
-  for (let index = 0; index < normalizedFields.length; index += 1) {
-    if (used.has(index)) continue;
-    selected.push(normalizedFields[index]);
-    if (selected.length >= maxFields) break;
-  }
-
-  return selected;
-}
-
-function quickActionPreviewPrimaryFieldText(structured) {
-  const field = quickActionPreviewPrimaryField(structured);
-  if (!field) return "";
-  const { label, value } = field;
-  if (!label) return value;
-  if (!value) return label;
-  return `${label}：${value}`;
-}
-
-function quickActionInlinePreviewFieldSets(action, structured, options = {}) {
-  const maxFields = Math.max(1, Number(options.maxFields) || 2);
-  const stageFields = quickActionInlinePreviewFields(action, structured, {
-    maxFields,
-    state: options.state,
-    preferCurrentStage: true,
-  });
-  const snapshotFields = quickActionInlinePreviewFields(action, structured, {
-    maxFields,
-    state: options.state,
-    preferCurrentStage: false,
-  });
-  return {
-    stageFields,
-    snapshotFields,
-    hasViewToggle: JSON.stringify(stageFields) !== JSON.stringify(snapshotFields),
-  };
-}
-
-function quickActionWorkflowStructured(action = "", state = "") {
-  if (!action) return null;
-  return normalizeQuickActionStructured(
-    parseStructuredQuickActionMessage({
-      text: quickActionWorkflowTemplate(action, state),
-      quick_action: action,
-    }),
-    action,
-  );
-}
-
-function quickActionPreviewStructuredViews(action = "", state = "", structured = null) {
-  const snapshotStructured = normalizeQuickActionStructured(structured, action);
-  const stageStructured = quickActionWorkflowStructured(action, state) || snapshotStructured;
-  return {
-    snapshotStructured,
-    stageStructured,
-    hasViewToggle:
-      JSON.stringify(snapshotStructured?.fields || []) !== JSON.stringify(stageStructured?.fields || []),
-  };
-}
-
-function quickActionInlinePreviewActionLabels(action = "", state = "") {
-  if (!state) {
-    return {
-      snapshot: "当前快照",
-      workflow: "当前阶段模板",
-    };
-  }
-  return {
-    snapshot: `查看${state}`,
-    workflow: `${state}模板`,
-  };
-}
-
-function quickActionInlinePreviewActionOrder(action = "", state = "", options = {}) {
-  const viewingLatest = options.viewingLatest !== false;
-  if (!viewingLatest) {
-    return ["snapshot", "workflow"];
-  }
-  return quickActionStage(action, state)?.advanceLabel
-    ? ["workflow", "snapshot"]
-    : ["snapshot", "workflow"];
-}
-
-function quickActionInlinePreviewActionHint(action = "", state = "", actionId = "", options = {}) {
-  const viewingLatest = options.viewingLatest !== false;
-  const historyLabel = String(options.historyLabel || "").trim();
-  if (actionId === "snapshot") {
-    if (!viewingLatest && historyLabel) {
-      return `点击回看${historyLabel}的${state}快照并回填到输入框`;
-    }
-    return `点击查看${state}快照并回填到输入框`;
-  }
-  if (actionId === "workflow") {
-    if (!viewingLatest && historyLabel) {
-      return `点击切回当前${state}阶段模板，继续${action || "当前动作"}`;
-    }
-    return `点击按${state}阶段模板继续${action || "当前动作"}`;
-  }
-  return "";
 }
 
 function latestRoomQuickState(room) {
@@ -3836,6 +3405,18 @@ function ensureWorkspaceChrome() {
     });
   }
 
+  if (userProjection && !roomSearchInputEl && roomListEl) {
+    roomSearchInputEl = document.createElement("input");
+    roomSearchInputEl.id = "room-search-input";
+    roomSearchInputEl.type = "search";
+    roomSearchInputEl.className = "creative-rail-search";
+    roomSearchInputEl.placeholder = "搜索居民、房间或最近消息";
+    roomSearchInputEl.autocomplete = "off";
+    roomListEl.insertAdjacentElement("beforebegin", roomSearchInputEl);
+  }
+
+  bindRoomSearchInput();
+
   if (!userProjection && !roomSearchInputEl && roomsPanelEl && roomListEl) {
     const toolbar = document.createElement("div");
     toolbar.className = "panel-toolbar room-toolbar";
@@ -3845,12 +3426,7 @@ function ensureWorkspaceChrome() {
     roomSearchInputEl.className = "search-input";
     roomSearchInputEl.placeholder = "搜索频道、私信或最近发言";
     roomSearchInputEl.autocomplete = "off";
-    roomSearchInputEl.addEventListener("input", (event) => {
-      roomSearch = event.target.value.trim().toLowerCase();
-      updateRoomToolbarState();
-      renderRooms();
-      renderTimeline();
-    });
+    bindRoomSearchInput();
 
     const segments = document.createElement("div");
     segments.className = "segmented-control";
@@ -3943,6 +3519,17 @@ function ensureWorkspaceChrome() {
     ensureCaretakerPanel();
     ensureCaretakerBadge();
   }
+}
+
+function bindRoomSearchInput() {
+  if (!roomSearchInputEl || roomSearchInputEl.dataset.roomSearchBound === "true") return;
+  roomSearchInputEl.addEventListener("input", (event) => {
+    roomSearch = event.target.value.trim().toLowerCase();
+    updateRoomToolbarState();
+    renderRooms();
+    renderTimeline();
+  });
+  roomSearchInputEl.dataset.roomSearchBound = "true";
 }
 function ensureRoomQuickActions() {
   if (currentShellPage() === "user" || !roomsPanelEl) return;
@@ -4436,70 +4023,35 @@ function renderComposerHero(room) {
 
   const kicker = document.createElement("div");
   kicker.className = "composer-hero-kicker";
-  kicker.textContent = shellPage === "admin"
-    ? "管理后台消息区"
-    : shellPage === "user"
-      ? "房间内聊天主界面"
-      : "城市外世界页";
+  kicker.textContent = composerHeroKicker(shellPage);
   composerHeroEl.appendChild(kicker);
 
   const title = document.createElement("div");
   title.className = "composer-hero-title";
-  if (!room) {
-    title.textContent = shellPage === "user" ? "先选房间" : "先选会话";
-  } else if (shellPage === "admin") {
-    title.textContent = `发消息到 ${roomThreadHeadline(room)}`;
-  } else if (roomKind(room) === "direct") {
-    const peerName = room.thread_headline || room.peer_label || room.participant_label || roomDisplayPeer(room);
-    title.textContent = `发消息给 ${peerName}`;
-  } else {
-    title.textContent = `发消息到 ${roomThreadHeadline(room)}`;
-  }
+  title.textContent = composerHeroTitle(
+    room, shellPage, room ? roomThreadHeadline(room) : "", roomDisplayPeer(room), roomKind(room),
+  );
   composerHeroEl.appendChild(title);
 
   const note = document.createElement("div");
   note.className = "composer-hero-note";
-  if (!room) {
-    note.textContent =
-      shellPage === "admin"
-        ? "先选会话，再把记录和跟进像聊天一样写下。"
-        : shellPage === "user"
-          ? "先选会话，房间内聊天主界面才会点亮。"
-          : "先选会话，再开始发消息。";
-  } else if (shellPage === "admin") {
-    note.textContent = "这里优先写记录和跟进，手感仍然像聊天一样顺手。";
-  } else {
-    note.textContent = shellPage === "user"
-      ? "这里就是房间内聊天主界面的输入框，Enter 发送，Shift+Enter 换行。"
-      : "这里就是当前会话的输入框，Enter 发送，Shift+Enter 换行。";
-  }
+  note.textContent = composerHeroNote(room, shellPage);
   composerHeroEl.appendChild(note);
 
   const chips = document.createElement("div");
   chips.className = "composer-hero-chips";
-  if (!room) {
-    chips.appendChild(createPill(gatewayUrl ? "等待会话" : "等待网关", "muted"));
-  } else {
-    chips.appendChild(
-      createPill(
-        translateRoomKind(roomKind(room)),
-        roomKind(room) === "direct" ? "accent" : "muted",
-      ),
-    );
-    chips.appendChild(createPill(roomSyncLabel(), refreshInProgress ? "warm" : "accent"));
-    if (shellPage === "admin") {
-      chips.appendChild(
-        createPill(
-          caretakerPendingCount(room) > 0
-            ? `${caretakerPendingCount(room)} 条待跟进`
-            : "当前窗口可继续记录",
-          caretakerPendingCount(room) > 0 ? "warm" : "muted",
-        ),
-      );
-    } else {
-      const unread = unreadCount(room);
-      chips.appendChild(createPill(unread > 0 ? `${unread} 条未读` : "当前已读", unread > 0 ? "warm" : "muted"));
-    }
+  const chipData = composerHeroChipsData(
+    room,
+    shellPage,
+    room ? translateRoomKind(roomKind(room)) : "",
+    roomSyncLabel(),
+    room ? caretakerPendingCount(room) : 0,
+    room ? unreadCount(room) : 0,
+    refreshInProgress,
+    gatewayUrl,
+  );
+  for (const chip of chipData) {
+    chips.appendChild(createPill(chip.text, chip.tone));
   }
   composerHeroEl.appendChild(chips);
 }
@@ -4608,11 +4160,7 @@ function triggerComposerKeyboardSubmit() {
   if (now - lastComposerKeyboardSubmitAt < 120) return;
   if (!composerFormEl || !composerInputEl || composerInputEl.disabled) return;
   lastComposerKeyboardSubmitAt = now;
-  if (typeof composerFormEl.requestSubmit === "function") {
-    composerFormEl.requestSubmit();
-    return;
-  }
-  submitComposerMessage();
+  void submitComposerMessage();
 }
 
 function handleComposerInputKeydown(event) {
@@ -4755,8 +4303,7 @@ function setWorkspace(workspace, { persist = true } = {}) {
 }
 
 function queryGatewayUrl() {
-  const url = new URL(window.location.href);
-  return url.searchParams.get("gateway");
+  return gatewayQueryParam(window.location.href);
 }
 
 function currentIdentity() {
@@ -4769,7 +4316,7 @@ function isVisitorIdentity(value = currentIdentity()) {
 }
 
 function residentGatewayLoginRequired() {
-  return Boolean(userShellProjection() && gatewayUrl && isVisitorIdentity());
+  return _residentGatewayLoginRequired(userShellProjection(), gatewayUrl, senderIdentity);
 }
 
 function residentScopedShellStatePage(shellPage = currentShellPage()) {
@@ -4777,28 +4324,20 @@ function residentScopedShellStatePage(shellPage = currentShellPage()) {
 }
 
 function gatewayShellStateUrl() {
-  const url = new URL(`${gatewayUrl}/v1/shell/state`);
-  if (residentScopedShellStatePage()) {
-    url.searchParams.set("resident_id", currentIdentity());
-  }
-  return url.toString();
+  return buildGatewayShellStateUrl({
+    gatewayUrl,
+    residentId: currentIdentity(),
+    residentScoped: residentScopedShellStatePage(),
+  });
 }
 
 function gatewayShellEventsUrl({ afterVersion = null } = {}) {
-  const url = new URL(`${gatewayUrl}/v1/shell/events`);
-  if (residentScopedShellStatePage()) {
-    url.searchParams.set("resident_id", currentIdentity());
-  }
-  if (afterVersion) {
-    url.searchParams.set("after", afterVersion);
-    url.searchParams.set("wait_ms", "4000");
-  }
-  return url.toString();
-}
-
-function currentDesiredResidentId() {
-  const value = authResidentInputEl?.value?.trim() || identityInputEl?.value?.trim();
-  return value || undefined;
+  return buildGatewayShellEventsUrl({
+    gatewayUrl,
+    residentId: currentIdentity(),
+    residentScoped: residentScopedShellStatePage(),
+    afterVersion,
+  });
 }
 
 function setGovernanceStatus(message, isError = false) {
@@ -4814,31 +4353,11 @@ function setGovernanceStatus(message, isError = false) {
 }
 
 function setAuthStatus(message, isError = false) {
-  if (!authStatusEl) return;
-  authStatusEl.textContent = `登录状态：${message}`;
-  authStatusEl.classList.toggle("notice-pending", isError);
+  return setAuthStatusMod(message, isError);
 }
 
 function updateResidentLoginSurface() {
-  if (!residentLoginCardEl) return;
-  const needsLogin = Boolean(userShellProjection() && gatewayUrl && isVisitorIdentity());
-  const showOverlay = needsLogin && !residentLoginDismissed;
-
-  residentLoginCardEl.classList.toggle("shell-hidden", !needsLogin);
-  residentLoginCardEl.dataset.loginState = needsLogin ? "visitor" : "signed-in";
-
-  if (residentLoginOverlayEl) {
-    residentLoginOverlayEl.classList.toggle("shell-hidden", !showOverlay);
-    residentLoginOverlayEl.setAttribute("aria-hidden", !showOverlay ? "true" : "false");
-  }
-
-  if (hudLoginToggleEl) {
-    hudLoginToggleEl.classList.toggle("shell-hidden", !(needsLogin && residentLoginDismissed));
-  }
-
-  if (needsLogin && authStatusEl && !authSession.challengeId) {
-    setAuthStatus("访客模式 · 请登录后发送");
-  }
+  applyResidentLoginSurface(userShellProjection(), gatewayUrl, senderIdentity, residentLoginDismissed);
 }
 
 function clearChildren(element) {
@@ -4847,76 +4366,6 @@ function clearChildren(element) {
   }
 }
 
-function createLine(className, text) {
-  const div = document.createElement("div");
-  div.className = className;
-  div.textContent = text;
-  return div;
-}
-
-function createPill(text, tone = "muted") {
-  const span = document.createElement("span");
-  span.className = `pill pill-${tone}`;
-  span.textContent = text;
-  return span;
-}
-
-function createOverviewMetric(label, value, copy, tone = "muted") {
-  const card = document.createElement("div");
-  card.className = "overview-metric";
-  card.dataset.tone = tone;
-  card.appendChild(createLine("overview-metric-label", label));
-  card.appendChild(createLine("overview-metric-value", value));
-  if (copy) {
-    card.appendChild(createLine("overview-metric-copy", copy));
-  }
-  return card;
-}
-
-function createDetailSection(title, copy = "") {
-  const section = document.createElement("section");
-  section.className = "chat-detail-section";
-
-  const heading = document.createElement("div");
-  heading.className = "chat-detail-section-title";
-  heading.textContent = title;
-  section.appendChild(heading);
-
-  if (copy) {
-    section.appendChild(createLine("chat-detail-copy", copy));
-  }
-
-  return section;
-}
-
-function createDetailRow(label, value) {
-  const row = document.createElement("div");
-  row.className = "chat-detail-row";
-
-  const labelEl = document.createElement("span");
-  labelEl.className = "chat-detail-label";
-  labelEl.textContent = label;
-
-  const valueEl = document.createElement("span");
-  valueEl.className = "chat-detail-value";
-  if (value instanceof Element) {
-    valueEl.classList.add("chat-detail-value-rich");
-    valueEl.appendChild(value);
-  } else {
-    valueEl.textContent = value;
-  }
-
-  row.appendChild(labelEl);
-  row.appendChild(valueEl);
-  return row;
-}
-
-function createMetaChip(text, tone = "muted") {
-  const chip = document.createElement("span");
-  chip.className = `meta-chip meta-chip-${tone}`;
-  chip.textContent = text;
-  return chip;
-}
 
 function createMessageQuickActionChip(action) {
   if (!action) return null;
@@ -4939,40 +4388,6 @@ function createMessageQuickStateChip(action, state = "") {
   chip.dataset.quickAction = action;
   chip.classList.add(`message-quick-state-${quickActionTone(action)}`);
   return chip;
-}
-
-function parseStructuredQuickActionMessage(message) {
-  const action = typeof message?.quick_action === "string" ? message.quick_action.trim() : "";
-  const text = typeof message?.text === "string" ? message.text : "";
-  if (!action || !text.includes("\n")) return null;
-
-  const lines = text
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
-  if (lines.length < 2) return null;
-
-  const headline = lines[0].replace(/[：:]$/u, "").trim();
-  if (headline && headline !== action) {
-    return null;
-  }
-
-  const fields = [];
-  const notes = [];
-  for (const line of lines.slice(1)) {
-    const match = line.match(/^-+\s*([^：:]+)[：:]\s*(.*)$/u);
-    if (match) {
-      fields.push({
-        label: `- ${match[1].trim()}：`,
-        value: match[2].trim() || "待补充",
-      });
-      continue;
-    }
-    notes.push(line);
-  }
-
-  if (!fields.length) return null;
-  return { action, fields, notes };
 }
 
 function createMessageBodyNode(message, options = {}) {
@@ -5042,33 +4457,7 @@ function createMessageBodyNode(message, options = {}) {
   return body;
 }
 
-function roomDisplayPeer(room) {
-  if (!room) return "私聊对象";
-  if (typeof room.peer_label === "string" && room.peer_label.trim()) {
-    return room.peer_label.trim();
-  }
-  if (typeof room.participant_label === "string" && room.participant_label.trim()) {
-    const label = room.participant_label.trim();
-    const match = label.match(/^(?:你与|与)\s*(.+)$/u);
-    return match ? match[1] : label;
-  }
-  const title = typeof room.title === "string" ? room.title.trim() : "";
-  const strippedTitle = title
-    .replace(/^私信\s*[·•-]\s*/u, "")
-    .replace(/^dm\s*[·•-]\s*/iu, "")
-    .trim();
-  if (strippedTitle && strippedTitle !== title) {
-    return strippedTitle;
-  }
-  const parts = (room.id || "")
-    .split(":")
-    .map((item) => item.trim())
-    .filter(Boolean);
-  if (parts[0] === "dm") {
-    return parts.find((item) => item !== "dm" && item !== currentIdentity()) || "私聊对象";
-  }
-  return room.subtitle || "私聊对象";
-}
+function roomDisplayPeer(room) { return _roomDisplayPeer(room); }
 
 function roomMemberCount(room) {
   const explicit = Number(room?.member_count);
@@ -5271,31 +4660,7 @@ function roomQueueSummary(room) {
   return "窗口清爽，可继续巡视或记录";
 }
 
-function roomThreadHeadline(room) {
-  if (!room) return "会话未打开";
-  if (typeof room?.thread_headline === "string" && room.thread_headline.trim()) {
-    return room.thread_headline.trim();
-  }
-  if (typeof room?.title === "string" && room.title.trim()) {
-    return room.title.trim();
-  }
-  if (currentShellPage() === "user") {
-    if (roomKind(room) === "direct") {
-      return `正在和 ${roomDisplayPeer(room)} 聊天`;
-    }
-    if (roomKind(room) === "public") {
-      return `${roomAudienceLabel(room)} · 城镇里`;
-    }
-    return room.participant_label || "系统通知";
-  }
-  if (roomKind(room) === "direct") {
-    return `正在与 ${roomDisplayPeer(room)} 聊天`;
-  }
-  if (roomKind(room) === "public") {
-    return `${roomAudienceLabel(room)} · 群聊`;
-  }
-  return room.participant_label || room.route_label || "系统会话";
-}
+function roomThreadHeadline(room) { return _roomThreadHeadline(room); }
 
 function renderConversationMetaChips(room, chips = []) {
   if (!metaEl) return;
@@ -5475,15 +4840,12 @@ function renderComposerMeta(room) {
   if (!composerMetaEl) return;
   clearChildren(composerMetaEl);
   const shellPage = currentShellPage();
-  const baseStatus = room
-    ? roomSendErrors[room.id]
-      ? "待修改后重发"
-      : isSendingMessage
-        ? "发送中"
-        : roomHasDraft(room.id)
-          ? "草稿已保存"
-          : "可直接发送"
-    : "先打开会话";
+  const baseStatus = composerMetaBaseStatus(
+    room,
+    room ? roomSendErrors[room.id] : null,
+    isSendingMessage,
+    room ? roomHasDraft(room.id) : false,
+  );
   const items =
     shellPage === "user"
       ? [
@@ -5525,9 +4887,7 @@ function renderComposerMeta(room) {
       value: `${caretakerProfile(room).name} · ${caretakerProfile(room).auto_reply}`,
     });
   }
-  const quickHint = shellMode === "admin"
-    ? "更多 · 刷新"
-    : "广场 · 刷新";
+  const quickHint = composerMetaQuickHint(shellMode);
   items.push({ label: "快捷", value: quickHint, tone: "muted" });
   for (const item of items) {
     const block = document.createElement("div");
@@ -5558,191 +4918,12 @@ function roleAllowsUpdateFederation(role) {
   return role === "Lord";
 }
 
-function translateRole(role) {
-  switch (role) {
-    case "Lord":
-      return "城主";
-    case "Steward":
-      return "执事";
-    case "Resident":
-      return "居民";
-    default:
-      return "未知身份";
-  }
-}
-
-function translateMembershipState(state) {
-  switch (state) {
-    case "Active":
-      return "已激活";
-    case "PendingApproval":
-      return "待审批";
-    case "Suspended":
-      return "已暂停";
-    case "Revoked":
-      return "已撤销";
-    default:
-      return "未知状态";
-  }
-}
-
-function translateFederationPolicy(policy) {
-  switch (policy) {
-    case "Open":
-      return "开放互联";
-    case "Selective":
-      return "选择互联";
-    case "Isolated":
-      return "孤城断联";
-    default:
-      return "未知策略";
-  }
-}
-
-function translateTrustState(state) {
-  switch (state) {
-    case "Healthy":
-      return "健康";
-    case "UnderReview":
-      return "审查中";
-    case "Quarantined":
-      return "隔离观察";
-    case "Isolated":
-      return "孤城断联";
-    default:
-      return "未知状态";
-  }
-}
-
-function translateSourceKind(kind) {
-  switch (kind) {
-    case "Seed":
-      return "种子城";
-    case "Mirror":
-      return "镜像源";
-    case "Primary":
-      return "主源";
-    default:
-      return "未知来源";
-  }
-}
-
-function translateSeverity(level) {
-  switch (level) {
-    case "info":
-      return "普通";
-    case "warning":
-      return "警告";
-    case "urgent":
-      return "紧急";
-    default:
-      return "普通";
-  }
-}
-
-function translateSubjectKind(kind) {
-  switch (kind) {
-    case "City":
-      return "城市";
-    case "Room":
-      return "房间";
-    case "MirrorSource":
-      return "镜像源";
-    case "Resident":
-      return "居民";
-    default:
-      return "对象";
-  }
-}
-
-function translateRoomKind(kind) {
-  switch (kind) {
-    case "direct":
-      return "私信";
-    case "public":
-      return "公共频道";
-    default:
-      return "系统通知";
-  }
-}
-
-function translateRoomKindForShellPage(kind, shellPage = currentShellPage()) {
-  if (shellPage === "user") {
-    switch (kind) {
-      case "direct":
-        return "居民私信";
-      case "public":
-        return "城镇频道";
-      default:
-        return "城门消息";
-    }
-  }
-  return translateRoomKind(kind);
-}
-
-function translateReportStatus(status) {
-  switch (status) {
-    case "Pending":
-      return "待处理";
-    case "Reviewed":
-      return "已审查";
-    case "Resolved":
-      return "已处理";
-    case "Dismissed":
-      return "已驳回";
-    default:
-      return "待处理";
-  }
-}
-
-function translateProviderMode(mode) {
-  switch (mode) {
-    case "local-memory":
-      return "本地草稿";
-    case "gateway-bridge":
-      return "当前网关";
-    case "remote-gateway":
-      return "外部网关";
-    case "remote-provider":
-      return "外部消息源";
-    case "unknown":
-      return "未知";
-    default:
-      return "未知";
-  }
-}
-
-function translateProviderHealth(reachable) {
-  return reachable ? "正常" : "降级";
-}
-
-function normalizeProviderConnectionState(state) {
-  const normalized = String(state || "").trim().toLowerCase();
-  if (normalized === "connected" || normalized === "online") return "Connected";
-  if (normalized === "disconnected" || normalized === "offline") return "Disconnected";
-  if (normalized === "connecting" || normalized === "syncing") return "Connecting";
-  return "Unknown";
-}
-
-function translateProviderConnectionState(state) {
-  switch (normalizeProviderConnectionState(state)) {
-    case "Connected":
-      return "已连接";
-    case "Disconnected":
-      return "已断开";
-    case "Connecting":
-      return "连线中";
-    default:
-      return "状态未知";
-  }
-}
-
 function gatewayConnectionStatus() {
   if (!gatewayUrl) return "offline";
   const explicitGatewayUrl = Boolean(queryGatewayUrl());
   if (lastRefreshErrorMessage && (explicitGatewayUrl || providerLoaded)) return "offline";
   const providerState = normalizeProviderConnectionState(provider.connection_state);
-  if (providerLoaded && (provider.reachable === false || providerState === "Disconnected")) return "offline";
+  if (providerIndicatesGatewayOffline({ providerLoaded, provider, providerState })) return "offline";
   if (providerState === "Connecting" || (refreshInProgress && !lastRefreshAtMs)) return "connecting";
   if (providerState === "Connected" || lastRefreshAtMs) return "online";
   return refreshInProgress ? "connecting" : "offline";
@@ -5753,233 +4934,31 @@ function gatewayUnavailableForComposer() {
   const explicitGatewayUrl = Boolean(queryGatewayUrl());
   if (lastRefreshErrorMessage && (explicitGatewayUrl || providerLoaded)) return true;
   const providerState = normalizeProviderConnectionState(provider.connection_state);
-  return Boolean(providerLoaded && (provider.reachable === false || providerState === "Disconnected"));
+  return providerIndicatesGatewayOffline({ providerLoaded, provider, providerState });
 }
 
 function translateResidentLabel(residentId) {
   return residentId === currentIdentity() ? "你" : "居民";
 }
 
-function translateTargetKind(kind) {
-  return translateSubjectKind(kind);
-}
-
-function translatePortability(revoked) {
-  return revoked ? "已撤销" : "可迁移";
-}
-
-function localizedRuntimeError(error, fallbackMessage) {
-  const message = typeof error?.message === "string" ? error.message.trim() : "";
-  if (!message) return fallbackMessage;
-  if (message === "login required before sending messages") return "请先登录后发送";
-  if (message === "message text required") return "请输入内容后发送";
-  if (/^room .+ is frozen$/.test(message)) return "房间已冻结，暂不能发送";
-  if (/^unknown public room:/.test(message)) return "房间不存在，无法发送";
-  if (/^resident .+ is not active in city .+$/.test(message)) return "当前居民不在该城市，无法发送";
-  if (/^authorization bearer token required$/i.test(message)) return "登录已失效，请重新登录";
-  if (/^invalid or expired session$/i.test(message)) return "登录已失效，请重新登录";
-  if (/^sender .+ does not match authenticated session/.test(message)) return "登录身份不匹配，请重新登录";
-  if (/^Unauthorized$/i.test(message)) return "登录已失效，请重新登录";
-  return /[A-Za-z]/.test(message) ? fallbackMessage : message;
-}
-
-function translateDeliveryMode(mode) {
-  switch (mode) {
-    case "dev-inline-code":
-      return "开发环境直出验证码";
-    case "mailer-adapter-pending":
-      return "邮件通道待接入";
-    case "email":
-      return "邮箱投递";
-    default:
-      return "未知投递方式";
-  }
-}
-
-function translateAdvisoryAction(action) {
-  switch (action) {
-    case "block-link":
-      return "封禁链接";
-    case "quarantine":
-      return "隔离观察";
-    case "isolate":
-      return "孤城断联";
-    case "disconnect":
-      return "断开互联";
-    case "deny-join":
-      return "禁止加入";
-    default:
-      return "未命名动作";
-  }
-}
-
-function displayWorldTitle(title) {
-  if (title === "Lobster World") return "龙虾世界";
-  return title;
-}
-
-function displayCityTitle(city) {
-  if (city?.title === "Core Harbor" || city?.slug === "core-harbor") return "核心港";
-  return city?.title || city?.slug || "未命名城市";
-}
-
-function displayCityDescription(city) {
-  if (city?.description === "Default city for local-first relay, shell, and governance testing.") {
-    return "用于本地优先中继、聊天预览与侧边处理走查的默认测试城市。";
-  }
-  return city?.description || "暂无城市简介";
-}
-
-function roomKind(room) {
-  if (room?.id?.startsWith("dm:")) return "direct";
-  if (room?.id?.startsWith("room:")) return "public";
-  return "system";
-}
+function roomKind(room) { return _roomKind(room); }
 
 function roomPreview(room) {
-  const preview = resolveRoomQuickPreview(room);
-  const previewField = quickActionPreviewPrimaryFieldText(preview?.structured);
-  if (previewField) return previewField;
-  if (typeof room?.preview_text === "string" && room.preview_text.trim()) {
-    return room.preview_text.trim();
-  }
-  return latestRoomMessageLike(room)?.text || "还没有消息，先发第一句吧。";
+  return _roomPreview(room, resolveRoomQuickPreview, latestRoomMessageLike, quickActionPreviewPrimaryFieldText);
 }
 
 function roomLastActivity(room) {
-  if (typeof room?.last_activity_label === "string" && room.last_activity_label.trim()) {
-    return room.last_activity_label.trim();
-  }
-  const lastMessage = latestRoomMessageLike(room);
-  if (!lastMessage) return "暂无消息";
-  return `${lastMessage.sender} · ${lastMessage.pending ? "待同步" : lastMessage.timestamp}`;
+  return _roomLastActivity(room, latestRoomMessageLike);
 }
 
-function roomActivityTime(room) {
-  if (typeof room?.activity_time_label === "string" && room.activity_time_label.trim()) {
-    return room.activity_time_label.trim();
-  }
-  const lastMessage = latestRoomMessageLike(room);
-  return lastMessage?.pending ? "待同步" : lastMessage?.timestamp || "暂无消息";
-}
+function roomActivityTime(room) { return _roomActivityTime(room); }
 
-function badgeToken(value, fallback = "聊") {
-  const normalized = String(value || "")
-    .replace(/^私信\s*·\s*/u, "")
-    .replace(/^[#@]/u, "")
-    .trim();
-  if (!normalized) return fallback;
-  return normalized.slice(0, 2).toUpperCase();
-}
+function badgeToken(value, fallback = "聊") { return _badgeToken(value, fallback); }
 
-function messageAvatarTone(message, room, isSelf) {
-  if (isSelf) return "self";
-  if (isSystemSender(message?.sender)) return "system";
-  if (caretakerProfile(room) && message?.sender === caretakerProfile(room).name) return "caretaker";
-  return roomKind(room) === "direct" ? "direct" : "room";
-}
-
-function isSystemSender(sender) {
-  const normalized = String(sender || "").trim().toLowerCase();
-  return normalized === "system" || normalized === "sys" || normalized === "系统" || normalized === "系统消息";
-}
-
-function messageThreadKind(message, room, isSelf) {
-  if (isSelf) return "self";
-  if (isSystemSender(message?.sender)) return "system";
-  if (caretakerProfile(room) && message?.sender === caretakerProfile(room).name) {
-    return "caretaker";
-  }
-  return roomKind(room) === "direct" ? "direct" : "room";
-}
-
-function messageRoleLabel(message, room, isSelf) {
-  const shellPage = currentShellPage();
-  if (isSelf) {
-    return shellPage === "admin" ? "后台记录" : "你";
-  }
-  if (isSystemSender(message?.sender)) return "系统";
-  if (caretakerProfile(room) && message?.sender === caretakerProfile(room).name) return "管家";
-  return roomKind(room) === "direct" ? "对方" : "群聊";
-}
+// messageAvatarTone / isSystemSender / messageThreadKind / messageRoleLabel moved to shell-message-render.js
 
 function roomGroupBlueprints(shellPage, rooms) {
-  const rankRoom = (room) =>
-    (room.id === activeRoomId ? 100 : 0) +
-    (roomSendErrors[room.id] ? 24 : 0) +
-    (roomHasDraft(room.id) ? 12 : 0) +
-    Math.min(unreadCount(room), 8);
-  const sortRooms = (items) => [...items].sort((left, right) => rankRoom(right) - rankRoom(left));
-  const directRooms = sortRooms(rooms.filter((room) => roomKind(room) === "direct"));
-  const publicRooms = sortRooms(rooms.filter((room) => roomKind(room) === "public"));
-  const systemRooms = sortRooms(rooms.filter((room) => roomKind(room) === "system"));
-
-  if (shellPage === "admin") {
-    return [
-      {
-        kind: "direct",
-        title: "待跟进会话",
-        hint: "优先处理访客提醒、未发草稿和追问",
-        rooms: directRooms,
-      },
-      {
-        kind: "public",
-        title: "后台频道",
-        hint: "城市群聊、公告窗和巡检频道",
-        rooms: publicRooms,
-      },
-      {
-        kind: "system",
-        title: "系统提示",
-        hint: "同步状态、导出结果和错误提示",
-        rooms: systemRooms,
-      },
-    ].filter((group) => group.rooms.length > 0);
-  }
-
-  if (shellPage === "user") {
-    return [
-      {
-        kind: "direct",
-        title: "居民私信",
-        hint: "一对一聊天和小窗续聊",
-        rooms: directRooms,
-      },
-      {
-        kind: "public",
-        title: "城镇频道",
-        hint: "公共房间、广场和多人聊天",
-        rooms: publicRooms,
-      },
-      {
-        kind: "system",
-        title: "城门消息",
-        hint: "同步提醒和系统消息",
-        rooms: systemRooms,
-      },
-    ].filter((group) => group.rooms.length > 0);
-  }
-
-  return [
-    {
-      kind: "direct",
-      title: "私信",
-      hint: "一对一聊天",
-      rooms: directRooms,
-    },
-    {
-      kind: "public",
-      title: "频道",
-      hint: "公共房间和城市广场",
-      rooms: publicRooms,
-    },
-    {
-      kind: "system",
-      title: "通知",
-      hint: "同步状态和系统提示",
-      rooms: systemRooms,
-    },
-  ].filter((group) => group.rooms.length > 0);
+  return _roomGroupBlueprints(shellPage, rooms, activeRoomId, roomSendErrors, roomHasDraft, unreadCount);
 }
 
 function roomSyncLabel() {
@@ -5988,64 +4967,6 @@ function roomSyncLabel() {
   return `最近同步 ${new Date(lastRefreshAtMs).toLocaleTimeString()}`;
 }
 
-function composerStatusState() {
-  const shellPage = currentShellPage();
-  if (gatewayUnavailableForComposer()) {
-    return {
-      tone: "danger",
-      text: "连接离线，等待同步恢复后发送。",
-    };
-  }
-  if (residentGatewayLoginRequired()) {
-    return {
-      tone: "warning",
-      text: "请先登录后发送。登录后只加载该居民可见的私聊和公共会话。",
-    };
-  }
-  if (!activeRoomId) {
-    const baseCopy =
-      shellPage === "admin"
-        ? "先选会话后才能记录。现在可以先写草稿，选中会话后再发送。"
-        : "先选会话后才能发送。现在可以先写草稿，选中会话后再发送。";
-    return {
-      tone: "muted",
-      text: gatewayUrl ? baseCopy : `连接网关后可继续${shellPage === "admin" ? "记录" : "聊天"}；${baseCopy}`,
-    };
-  }
-  const draft = draftForRoom(activeRoomId);
-  const sendError = roomSendErrors[activeRoomId];
-  if (sendError) {
-    return {
-      tone: "danger",
-      text: `${sendError}，草稿已保留，可修改后重发。`,
-    };
-  }
-  if (lastRefreshErrorMessage) {
-    return {
-      tone: "warning",
-      text: `${lastRefreshErrorMessage}，当前仍显示上次快照。`,
-    };
-  }
-  if (isSendingMessage) {
-    return {
-      tone: "accent",
-      text: "消息发送中，成功后会自动刷新会话。",
-    };
-  }
-  if (draft.trim()) {
-    const quickAction = roomQuickAction(activeRoomId);
-    return {
-      tone: "accent",
-      text: quickActionDraftStatusCopy(quickAction, draft.trim().length) || `草稿已暂存 · ${draft.trim().length} 字`,
-    };
-  }
-  return {
-    tone: "muted",
-    text: gatewayUrl
-      ? `${roomSyncLabel()} · 当前输入会直接发到这个会话。`
-      : "离线预览态，草稿会保留。",
-  };
-}
 
 function roomMatchesSearch(room, query) {
   if (!query) return true;
@@ -6113,17 +5034,7 @@ function roomMatchesSearch(room, query) {
   return haystack.includes(query);
 }
 
-function filteredRooms() {
-  return state.rooms.filter((room) => {
-    if (roomFilter === "direct" && roomKind(room) !== "direct") {
-      return false;
-    }
-    if (roomFilter === "public" && roomKind(room) !== "public") {
-      return false;
-    }
-    return roomMatchesSearch(room, roomSearch);
-  });
-}
+function filteredRooms() { return _filteredRooms(state.rooms, roomFilter, roomSearch); }
 
 function updateRoomToolbarState() {
   const shellPage = currentShellPage();
@@ -6139,7 +5050,9 @@ function updateRoomToolbarState() {
   }
   if (roomSearchInputEl) {
     roomSearchInputEl.placeholder =
-      shellPage === "admin"
+      shellPage === "user"
+        ? "搜索居民、房间或最近消息"
+        : shellPage === "admin"
         ? "搜索会话、频道、访客提醒或最近消息"
         : "搜索会话、私信、群聊或最近消息";
   }
@@ -6160,6 +5073,9 @@ function focusRoom(roomId) {
     });
   }
   activeRoomId = roomId;
+  if (editingMessageTarget?.roomId && editingMessageTarget.roomId !== roomId) {
+    clearMessageEditTarget({ clearInput: true });
+  }
   roomSearch = "";
   roomFilter = "all";
   followTimelineToLatest = shouldFollowExistingTimeline;
@@ -6177,13 +5093,21 @@ function focusRoom(roomId) {
   setSfcRailOpen(false);
 }
 
-function formatDateTime(timestampMs) {
-  return new Date(timestampMs).toLocaleString();
+function confirmResidentRoomJump(room) {
+  if (!room || room.id === activeRoomId) return false;
+  const target = roomThreadHeadline(room);
+  const message = `进入「${target}」的房间私聊？`;
+  if (typeof window.confirm === "function" && !window.confirm(message)) {
+    return false;
+  }
+  focusRoom(room.id);
+  renderRooms();
+  renderTimeline();
+  return true;
 }
 
-function joinOrFallback(items, fallback) {
-  return items && items.length ? items.join("、") : fallback;
-}
+// formatDateTime moved to shell-message-render.js
+// joinOrFallback moved to shell-payload.js
 
 function localPreviewMessagesForEmptyRoom(room) {
   if (!room || gatewayUrl || currentShellPage() !== "hub") return [];
@@ -6238,133 +5162,10 @@ function worldDirectoryCity(cityId) {
   return governance.world_directory?.cities?.find((city) => city.city_id === cityId) || null;
 }
 
-function humanMembership(membership) {
-  if (!membership) return "尚未入城";
-  return `${translateRole(membership.role)} · ${translateMembershipState(membership.state)}`;
-}
-
-function hasConversationShellPayload(payload) {
-  return Array.isArray(payload?.conversation_shell?.conversations) &&
-    payload.conversation_shell.conversations.length > 0;
-}
-
-function hasAnyShellPayload(payload) {
-  return (Array.isArray(payload?.rooms) && payload.rooms.length > 0) || hasConversationShellPayload(payload);
-}
-
-function normalizeShellMessages(messages) {
-  return (messages || []).map((message) => ({
-    ...message,
-    timestamp:
-      message.timestamp ||
-      message.timestamp_label ||
-      (typeof message.timestamp_ms === "number"
-        ? new Date(message.timestamp_ms).toLocaleTimeString()
-        : "刚刚"),
-  }));
-}
-
-function contractConversationMap(payload) {
-  const scenes = new Map(
-    (payload?.scene_render?.scenes || []).map((scene) => [scene.conversation_id, scene]),
-  );
-  return new Map(
-    (payload?.conversation_shell?.conversations || []).map((conversation) => {
-      const scene = scenes.get(conversation.conversation_id) || {};
-      return [
-        conversation.conversation_id,
-        {
-          id: conversation.conversation_id,
-          title: conversation.title || conversation.conversation_id,
-          subtitle: conversation.subtitle || "",
-          meta: conversation.meta || "",
-          kind_hint: conversation.kind_hint || null,
-          participant_label: conversation.participant_label || null,
-          route_label: conversation.route_label || null,
-          list_summary: conversation.list_summary || null,
-          status_line: conversation.status_line || null,
-          thread_headline: conversation.thread_headline || null,
-          chat_status_summary: conversation.chat_status_summary || null,
-          queue_summary: conversation.queue_summary || null,
-          preview_text: conversation.preview_text || null,
-          last_activity_label: conversation.last_activity_label || null,
-          activity_time_label: conversation.activity_time_label || null,
-          overview_summary: conversation.overview_summary || null,
-          context_summary: conversation.context_summary || null,
-          member_count: conversation.member_count ?? null,
-          caretaker: conversation.caretaker || null,
-          detail_card: conversation.detail_card || null,
-          workflow: conversation.workflow || null,
-          inline_actions: Array.isArray(conversation.inline_actions) ? conversation.inline_actions : [],
-          scene_banner: scene.scene_banner || null,
-          scene_summary: scene.scene_summary || null,
-          room_variant: scene.room_variant || null,
-          room_motif: scene.room_motif || null,
-          stage_projection: scene.stage || null,
-          portrait_projection: scene.portrait || null,
-          messages: normalizeShellMessages(conversation.messages),
-        },
-      ];
-    }),
-  );
-}
-
-function mergeRoomWithContract(room, contract) {
-  if (!contract) {
-    return {
-      ...room,
-      messages: normalizeShellMessages(room.messages),
-    };
-  }
-  const normalizedRoom = {
-    ...room,
-    messages: normalizeShellMessages(room.messages),
-  };
-  return {
-    ...normalizedRoom,
-    id: normalizedRoom.id || contract.id,
-    title: contract.title || normalizedRoom.title || contract.id,
-    subtitle: contract.subtitle || normalizedRoom.subtitle || "",
-    meta: contract.meta || normalizedRoom.meta || "",
-    kind_hint: contract.kind_hint || normalizedRoom.kind_hint || null,
-    participant_label: contract.participant_label || normalizedRoom.participant_label || null,
-    route_label: contract.route_label || normalizedRoom.route_label || null,
-    list_summary: contract.list_summary || normalizedRoom.list_summary || null,
-    status_line: contract.status_line || normalizedRoom.status_line || null,
-    thread_headline: contract.thread_headline || normalizedRoom.thread_headline || null,
-    chat_status_summary: contract.chat_status_summary || normalizedRoom.chat_status_summary || null,
-    queue_summary: contract.queue_summary || normalizedRoom.queue_summary || null,
-    preview_text: contract.preview_text || normalizedRoom.preview_text || null,
-    last_activity_label: contract.last_activity_label || normalizedRoom.last_activity_label || null,
-    activity_time_label: contract.activity_time_label || normalizedRoom.activity_time_label || null,
-    overview_summary: contract.overview_summary || normalizedRoom.overview_summary || null,
-    context_summary: contract.context_summary || normalizedRoom.context_summary || null,
-    member_count: contract.member_count ?? normalizedRoom.member_count ?? null,
-    caretaker: contract.caretaker || normalizedRoom.caretaker || null,
-    detail_card: contract.detail_card || normalizedRoom.detail_card || null,
-    workflow: contract.workflow || normalizedRoom.workflow || null,
-    inline_actions:
-      (Array.isArray(contract.inline_actions) && contract.inline_actions.length
-        ? contract.inline_actions
-        : normalizedRoom.inline_actions) || [],
-    scene_banner: contract.scene_banner || normalizedRoom.scene_banner || null,
-    scene_summary: contract.scene_summary || normalizedRoom.scene_summary || null,
-    room_variant: contract.room_variant || normalizedRoom.room_variant || null,
-    room_motif: contract.room_motif || normalizedRoom.room_motif || null,
-    stage_projection: contract.stage_projection || normalizedRoom.stage_projection || null,
-    portrait_projection: contract.portrait_projection || normalizedRoom.portrait_projection || null,
-    messages:
-      normalizedRoom.messages?.length
-        ? normalizedRoom.messages
-        : contract.messages,
-  };
-}
-
-function synthesizeRoomsFromContracts(payload) {
-  return Array.from(contractConversationMap(payload).values()).map((conversation) =>
-    mergeRoomWithContract({}, conversation),
-  );
-}
+// humanMembership, hasConversationShellPayload, hasAnyShellPayload, normalizeShellMessages
+// moved to shell-payload.js
+// contractConversationMap, mergeRoomWithContract, synthesizeRoomsFromContracts
+// moved to shell-state-normalize.js
 
 function normalizeShellState(payload) {
   if (!hasAnyShellPayload(payload)) {
@@ -6725,39 +5526,11 @@ async function refreshIdentityProjection() {
 }
 
 function loadAuthDraft() {
-  const email = safeLocalStorageGet("lobster-auth-email");
-  const mobile = safeLocalStorageGet("lobster-auth-mobile");
-  const resident = safeLocalStorageGet("lobster-auth-resident-id");
-  const challengeId = safeLocalStorageGet("lobster-auth-challenge-id");
-  const maskedEmail = safeLocalStorageGet("lobster-auth-masked-email");
-  const deliveryMode = safeLocalStorageGet("lobster-auth-delivery-mode");
-  const expiresAtMsRaw = safeLocalStorageGet("lobster-auth-expires-at-ms");
-  const expiresAtMs = expiresAtMsRaw ? Number(expiresAtMsRaw) : null;
-  const savedSessionToken = safeLocalStorageGet("lobster-session-token");
-  sessionToken = savedSessionToken || null;
-  if (authEmailInputEl && email) authEmailInputEl.value = email;
-  if (authMobileInputEl && mobile) authMobileInputEl.value = mobile;
-  if (authResidentInputEl && resident) authResidentInputEl.value = resident;
-  if (authChallengeInputEl && challengeId) authChallengeInputEl.value = challengeId;
-  authSession = {
-    challengeId: challengeId || null,
-    maskedEmail: maskedEmail || null,
-    expiresAtMs: Number.isFinite(expiresAtMs) ? expiresAtMs : null,
-    deliveryMode: deliveryMode || null,
-  };
+  return loadAuthDraftMod();
 }
 
 function persistAuthDraft() {
-  safeLocalStorageSet("lobster-auth-resident-id", authResidentInputEl?.value?.trim() || "");
-  safeLocalStorageSet("lobster-auth-email", authEmailInputEl?.value?.trim() || "");
-  safeLocalStorageSet("lobster-auth-mobile", authMobileInputEl?.value?.trim() || "");
-  safeLocalStorageSet("lobster-auth-challenge-id", authSession.challengeId || "");
-  safeLocalStorageSet("lobster-auth-masked-email", authSession.maskedEmail || "");
-  safeLocalStorageSet("lobster-auth-delivery-mode", authSession.deliveryMode || "");
-  safeLocalStorageSet(
-    "lobster-auth-expires-at-ms",
-    authSession.expiresAtMs ? String(authSession.expiresAtMs) : "",
-  );
+  return persistAuthDraftMod();
 }
 
 function renderRooms() {
@@ -6766,60 +5539,36 @@ function renderRooms() {
   const rooms = filteredRooms();
   const shellPage = currentShellPage();
   const activeVisible = rooms.some((room) => room.id === activeRoomId);
-  const unreadTotal = state.rooms.reduce((sum, room) => sum + unreadCount(room), 0);
-  const draftTotal = state.rooms.reduce((sum, room) => sum + (roomHasDraft(room.id) ? 1 : 0), 0);
-  const followUpTotal = state.rooms.reduce(
-    (sum, room) =>
-      sum +
-      Number(
-        Boolean(
-          roomSendErrors[room.id] ||
-            roomHasDraft(room.id) ||
-            unreadCount(room) ||
-            visiblePendingEchoCount(room),
-        ),
-      ),
-    0,
+  const stats = roomStatsSpec(
+    rooms,
+    state.rooms,
+    roomHasDraft,
+    unreadCount,
+    visiblePendingEchoCount,
+    roomSendErrors,
   );
   renderRoomDigest(rooms);
 
   if (roomToolbarNoteEl) {
-    const directCount = rooms.filter((room) => roomKind(room) === "direct").length;
-    const publicCount = rooms.filter((room) => roomKind(room) === "public").length;
-    const pieces =
-      shellPage === "admin"
-        ? [
-            `${roomSyncLabel()} · 后台 ${rooms.length} / ${state.rooms.length} 个窗口`,
-            `待跟进 ${followUpTotal} · 私信 ${directCount} · 频道 ${publicCount}`,
-          ]
-        : [
-            `${roomSyncLabel()} · 展示 ${rooms.length} / ${state.rooms.length} 个会话`,
-            `私信 ${directCount} · 频道 ${publicCount}`,
-          ];
-    if (roomFilter !== "all") {
-      pieces.push(`筛选：${translateRoomKind(roomFilter)}`);
-    }
-    if (roomSearch) {
-      pieces.push(`搜索：${roomSearch}`);
-    }
-    if (unreadTotal > 0) {
-      pieces.push(`总未读 ${unreadTotal}`);
-    }
-    if (draftTotal > 0) {
-      pieces.push(`草稿 ${draftTotal}`);
-    }
-    if (!activeVisible && activeRoomId) {
-      pieces.push("当前会话被筛选隐藏");
-    }
+    const pieces = roomToolbarNoteSpec({
+      shellPage,
+      visibleCount: rooms.length,
+      totalCount: state.rooms.length,
+      roomFilter,
+      roomSearch,
+      stats,
+      activeVisible,
+      activeRoomId,
+      syncLabel: roomSyncLabel(),
+      roomKindLabel: translateRoomKind(roomFilter),
+    });
     roomToolbarNoteEl.textContent = pieces.join(" · ");
   }
 
   if (!rooms.length) {
     const empty = document.createElement("li");
     empty.className = "empty-note";
-    empty.textContent = gatewayUrl
-      ? "没有匹配到频道或私信，可以切换筛选、清空搜索，或先从左侧打开一个会话。"
-      : "当前只有离线样例数据，连接网关后会显示真实频道。";
+    empty.textContent = roomEmptyStateSpec(gatewayUrl);
     roomListEl.appendChild(empty);
     return;
   }
@@ -6845,30 +5594,30 @@ function renderRooms() {
       const unread = unreadCount(room);
       const item = document.createElement("li");
       const button = document.createElement("button");
-      button.className = `room-button${room.id === activeRoomId ? " active" : ""}${
-        unread > 0 && room.id !== activeRoomId ? " room-button-unread" : ""
-      }`;
-      button.dataset.roomKind = kind;
+      const btnSpec = roomButtonClassSpec({ roomId: room.id, activeRoomId, unread, kind });
+      button.className = btnSpec.className;
+      button.dataset.roomKind = btnSpec.datasetKind;
       button.addEventListener("click", () => {
         focusRoom(room.id);
         renderRooms();
         renderTimeline();
       });
 
+      const headline = roomThreadHeadline(room);
+      const spec = roomAvatarSpec({ room, kind, shellPage, headline });
       const avatar = document.createElement("div");
-      avatar.className = `room-avatar room-avatar-${kind}`;
-      avatar.textContent =
-        shellPage === "user"
-          ? kind === "direct"
-            ? "居"
-            : kind === "public"
-              ? "城"
-              : "门"
-          : kind === "direct"
-            ? "私"
-            : kind === "public"
-              ? "群"
-              : "通";
+      avatar.className = spec.className;
+      avatar.textContent = spec.text;
+      if (spec.isResidentRoomEntry) {
+        avatar.dataset.residentRoomEntry = room.id;
+        avatar.title = spec.title;
+        avatar.setAttribute("aria-label", spec.ariaLabel);
+        avatar.addEventListener("click", (event) => {
+          event.preventDefault?.();
+          event.stopPropagation?.();
+          confirmResidentRoomJump(room);
+        });
+      }
 
       const content = document.createElement("div");
       content.className = "room-content";
@@ -6877,36 +5626,28 @@ function renderRooms() {
       top.className = "room-topline";
       const titleStack = document.createElement("div");
       titleStack.className = "room-title-stack";
-      titleStack.appendChild(
-        createLine("room-name", roomThreadHeadline(room)),
-      );
-      titleStack.appendChild(createLine("room-kicker", roomAudienceLabel(room)));
+      const titleSpec = roomTitleStackSpec(room, roomAudienceLabel(room));
+      titleStack.appendChild(createLine("room-name", titleSpec.name));
+      titleStack.appendChild(createLine("room-kicker", titleSpec.kicker));
       top.appendChild(titleStack);
-      if (unread > 0 && room.id !== activeRoomId) {
-        const unreadBadge = document.createElement("span");
-        unreadBadge.className = "room-unread-badge";
-        unreadBadge.setAttribute("aria-label", `${unread} 条未读消息`);
-        unreadBadge.textContent = unread > 99 ? "99+" : String(unread);
-        top.appendChild(unreadBadge);
+      if (room.id !== activeRoomId) {
+        const unreadBadge = createRoomUnreadBadgeNode(unread);
+        if (unreadBadge) top.appendChild(unreadBadge);
       }
 
+      const metaSpec = roomTopMetaSpec({
+        room, kind,
+        kindPillLabel: translateRoomKindForShellPage(kind, shellPage),
+        activeRoomId, unread, shellPage,
+      });
       const metaStack = document.createElement("div");
       metaStack.className = "room-top-meta";
-      metaStack.appendChild(createLine("room-activity", roomActivityTime(room)));
+      metaStack.appendChild(createLine("room-activity", metaSpec.activityLine));
       const summaryBadges = document.createElement("div");
       summaryBadges.className = "room-badges";
-      summaryBadges.appendChild(
-        createPill(
-          translateRoomKindForShellPage(kind, shellPage),
-          kind === "direct" ? "accent" : "muted",
-        ),
-      );
-      if (room.id === activeRoomId) {
-        summaryBadges.appendChild(
-          createPill(shellPage === "admin" ? "后台中" : shellPage === "user" ? "聊天中" : "当前", "accent"),
-        );
-      } else if (unread > 0) {
-        summaryBadges.appendChild(createPill(`${unread} 未读`, "warm"));
+      summaryBadges.appendChild(createPill(metaSpec.kindPill.label, metaSpec.kindPill.tone));
+      if (metaSpec.statusPill) {
+        summaryBadges.appendChild(createPill(metaSpec.statusPill.label, metaSpec.statusPill.tone));
       }
       metaStack.appendChild(summaryBadges);
       top.appendChild(metaStack);
@@ -7542,6 +6283,7 @@ function renderChatDetailPanel() {
 function renderTimeline() {
   if (!timelineEl) return;
   const room = state.rooms.find((item) => item.id === activeRoomId);
+  renderSceneHotspotsForRoom(room);
   const shellPage = currentShellPage();
   const compactChatShell = shellPage === "user" || shellPage === "admin";
   const wasNearBottom =
@@ -7682,6 +6424,10 @@ function renderTimeline() {
     row.className = `message-row${isSelf ? " self" : ""}`;
     row.dataset.messageKind = messageKind;
     row.dataset.messageSide = messageKind === "system" ? "system" : isSelf ? "self" : "peer";
+    const messageId = messageStableId(message);
+    if (messageId) {
+      row.dataset.messageId = messageId;
+    }
     if (allowMessageGrouping && isGrouped) {
       row.setAttribute("data-grouped", "true");
     }
@@ -7751,9 +6497,13 @@ function renderTimeline() {
     const body = createMessageBodyNode(message, {
       quickState: isLatestQuickAction ? roomQuickState(room.id, message.quick_action) : "",
     });
+    const ownerActions = createMessageOwnerActions(room, message, { isSelf, messageKind });
 
     article.appendChild(header);
     article.appendChild(body);
+    if (ownerActions) {
+      article.appendChild(ownerActions);
+    }
     stack.appendChild(article);
     row.appendChild(avatar);
     row.appendChild(stack);
@@ -7764,6 +6514,7 @@ function renderTimeline() {
     const row = document.createElement("div");
     row.className = "message-row self";
     row.dataset.messageKind = "pending";
+    row.dataset.messageSide = "self";
 
     const avatar = document.createElement("div");
     avatar.className = "message-avatar message-avatar-self";
@@ -8675,7 +7426,21 @@ function refreshGatewayBadge() {
 
 function updateComposerStatus() {
   if (!composerStatusEl) return;
-  const status = composerStatusState();
+  const shellPage = currentShellPage();
+  const status = composerStatusState({
+    shellPage,
+    gatewayUrl,
+    activeRoomId,
+    roomSendErrors,
+    lastRefreshErrorMessage,
+    isSendingMessage,
+    draftText: activeRoomId ? draftForRoom(activeRoomId) : "",
+    quickAction: activeRoomId ? roomQuickAction(activeRoomId) : "",
+    syncLabel: roomSyncLabel(),
+    gatewayUnavailable: gatewayUnavailableForComposer(),
+    loginRequired: residentGatewayLoginRequired(),
+    quickActionDraftStatusCopyFn: quickActionDraftStatusCopy,
+  });
   composerStatusEl.textContent = status.text;
   composerStatusEl.classList.remove(
     "composer-status-muted",
@@ -8745,11 +7510,19 @@ function updateComposerState() {
   if (shellPage === "hub" && !gatewayUnavailableForComposer() && !isSendingMessage) {
     placeholder = "说点什么…";
   }
+  if (editingMessageTarget) {
+    placeholder = "正在编辑已发送消息";
+  }
   composerInputEl.placeholder = placeholder;
   composerInputEl.enterKeyHint = "send";
   composerInputEl.setAttribute("aria-label", placeholder);
-  composerSendEl.textContent = isSendingMessage ? "发送中..." : quickActionSendLabel(room ? roomQuickAction(room.id) : "");
+  composerSendEl.textContent = isSendingMessage
+    ? "发送中..."
+    : editingMessageTarget
+      ? "保存"
+      : quickActionSendLabel(room ? roomQuickAction(room.id) : "");
   composerFormEl.classList.toggle("is-sending", isSendingMessage);
+  composerFormEl.classList.toggle("is-editing-message", Boolean(editingMessageTarget));
   composerFormEl.dataset.composerPage = shellPage;
   syncUserQuickActionButtons(room?.id || activeRoomId);
   updateComposerStatus();
@@ -8778,6 +7551,33 @@ async function submitComposerMessage() {
   const quickAction = roomQuickAction(activeRoomId);
   if (!text) return false;
   composerSendEl.disabled = true;
+  if (editingMessageTarget) {
+    const target = editingMessageTarget;
+    if (target.roomId !== activeRoomId) {
+      clearMessageEditTarget({ clearInput: true });
+      updateComposerState();
+      return false;
+    }
+    try {
+      await editMessage(target.roomId, target.messageId, text);
+      clearMessageEditTarget({ clearInput: true });
+      updateRoomDraft(target.roomId, "");
+      delete roomSendErrors[target.roomId];
+      renderRooms();
+      renderTimeline();
+      renderConversationOverview();
+    } catch (error) {
+      roomSendErrors[target.roomId] = localizedRuntimeError(error, "消息编辑失败");
+      refreshGatewayBadge();
+      renderRooms();
+      renderTimeline();
+      renderConversationOverview();
+      return false;
+    } finally {
+      updateComposerState();
+    }
+    return true;
+  }
   try {
     await sendMessage(text, { quickAction });
   } catch (error) {
@@ -8891,79 +7691,31 @@ function updateGovernanceFormState() {
 }
 
 function updateAuthFormState() {
-  const enabled = Boolean(gatewayUrl);
-  const verifyStep = Boolean(authSession.challengeId);
-  for (const element of [
-    authDeliverySelectEl,
-    authEmailInputEl,
-    authMobileInputEl,
-    authDeviceInputEl,
-  ]) {
-    if (!element) continue;
-    element.disabled = !enabled || verifyStep;
-  }
-  for (const element of [authChallengeInputEl, authCodeInputEl]) {
-    if (!element) continue;
-    element.disabled = !enabled || !verifyStep;
-  }
-  const authRequestButton = authRequestFormEl?.querySelector("button");
-  if (authRequestButton) authRequestButton.disabled = !enabled || verifyStep;
-  const authVerifyButton = authVerifyFormEl?.querySelector("button");
-  if (authVerifyButton) authVerifyButton.disabled = !enabled || !verifyStep;
-  authRequestFormEl?.classList.toggle("is-auth-verify-step", verifyStep);
-  authVerifyFormEl?.classList.toggle("shell-hidden", !verifyStep);
-  if (authRequestFormEl) {
-    authRequestFormEl.dataset.authStep = verifyStep ? "verify" : "request";
-  }
-  if (authVerifyFormEl) {
-    authVerifyFormEl.dataset.authStep = verifyStep ? "verify" : "request";
-  }
+  return updateAuthFormStateMod();
 }
 
 function resolveGatewayUrl() {
-  if (currentShellPage() === "hub") {
-    return queryGatewayUrl() || null;
-  }
   const query = queryGatewayUrl();
   if (query) {
     safeLocalStorageSet("lobster-gateway-url", query);
-    return query;
   }
-  const remembered = safeLocalStorageGet("lobster-gateway-url");
-  if (userShellProjection()) {
-    return remembered || null;
-  }
-  if (bootstrap.gateway_base_url) {
-    return bootstrap.gateway_base_url;
-  }
-  if (remembered) {
-    return remembered;
-  }
-  if (window.location.protocol === "http:" || window.location.protocol === "https:") {
-    return window.location.origin;
-  }
-  return null;
-}
-
-function gatewayJsonHeaders() {
-  const headers = {
-    "Content-Type": "application/json",
-  };
-  if (sessionToken) {
-    headers["Authorization"] = `Bearer ${sessionToken}`;
-  }
-  return headers;
+  return resolveGatewayUrlCandidate({
+    shellPage: currentShellPage(),
+    queryGateway: query,
+    rememberedGateway: safeLocalStorageGet("lobster-gateway-url"),
+    bootstrapGatewayBaseUrl: bootstrap.gateway_base_url,
+    protocol: window.location.protocol,
+    origin: window.location.origin,
+    userProjection: userShellProjection(),
+  });
 }
 
 function handleGatewayAuthFailure(status) {
-  if (status !== 401 && status !== 403) return;
-  sessionToken = null;
-  safeLocalStorageSet("lobster-session-token", "");
-  setAuthStatus("登录已失效，请重新登录", true);
+  return handleGatewayAuthFailureMod(status);
 }
 
 async function postGatewayJson(path, payload) {
-  const headers = gatewayJsonHeaders();
+  const headers = gatewayJsonHeaders(getSessionToken());
   const response = await fetch(`${gatewayUrl}${path}`, {
     method: "POST",
     headers,
@@ -8982,17 +7734,6 @@ async function postGatewayJson(path, payload) {
     throw new Error(message);
   }
   return parsed;
-}
-
-function gatewayErrorMessage(parsed, text, status) {
-  const message =
-    parsed?.message ||
-    parsed?.error ||
-    parsed?.Error?.message ||
-    parsed?.error?.message ||
-    text ||
-    `${status}`;
-  return typeof message === "string" ? message : `${status}`;
 }
 
 async function refreshFromGateway({ requireShell = false } = {}) {
@@ -9048,8 +7789,20 @@ function startGatewayPolling() {
   if (!gatewayUrl) return;
   const interval = bootstrap.refresh_interval_ms || 4000;
   refreshTimer = setInterval(async () => {
-    await refreshFromGateway();
+    try {
+      await refreshFromGateway();
+    } catch (error) {
+      lastRefreshErrorMessage = localizedRuntimeError(error, "同步失败");
+      renderShellStateRefresh();
+    }
   }, interval);
+}
+
+function registerUnhandledRuntimeReporter() {
+  window.addEventListener("unhandledrejection", (event) => {
+    lastRefreshErrorMessage = localizedRuntimeError(event.reason, "前端运行异常");
+    renderShellStateRefresh();
+  });
 }
 
 function stopShellEventSource({ clearRestart = true } = {}) {
@@ -9589,85 +8342,11 @@ async function submitResidentSanction() {
 }
 
 async function requestEmailOtp() {
-  const deliveryMode = authDeliverySelectEl?.value || "email";
-  if (deliveryMode !== "email") {
-    setAuthStatus("当前只开通邮箱验证码，请选择邮箱验证码", true);
-    return;
-  }
-  const email = authEmailInputEl.value.trim();
-  const mobile = authMobileInputEl.value.trim();
-  const devicePhysicalAddress = authDeviceInputEl.value.trim();
-  if (!email) {
-    setAuthStatus("请填写邮箱地址", true);
-    return;
-  }
-  setAuthStatus("正在检查注册句柄");
-  const preflight = await postGatewayJson("/v1/auth/preflight", {
-    email,
-    mobile: mobile || undefined,
-    device_physical_address: devicePhysicalAddress || undefined,
-  });
-  if (!preflight.allowed) {
-    setAuthStatus(preflight.blocked_reasons.join(" · ") || "认证预检未通过", true);
-    return;
-  }
-  setAuthStatus(`正在为 ${preflight.normalized_email || email} 申请邮箱验证码`);
-  const response = await postGatewayJson("/v1/auth/email-otp/request", {
-    email,
-    mobile: mobile || undefined,
-    device_physical_address: devicePhysicalAddress || undefined,
-    resident_id: currentDesiredResidentId(),
-  });
-  authSession = {
-    challengeId: response.challenge_id,
-    maskedEmail: response.masked_email,
-    expiresAtMs: response.expires_at_ms,
-    deliveryMode: response.delivery_mode,
-  };
-  authChallengeInputEl.value = response.challenge_id;
-  if (response.dev_code) {
-    authCodeInputEl.value = response.dev_code;
-  }
-  persistAuthDraft();
-  const expiresAt = new Date(response.expires_at_ms).toLocaleTimeString();
-  const deliveryNote = response.dev_code
-    ? `开发验证码已预填 · ${expiresAt} 前有效`
-    : `${translateDeliveryMode(response.delivery_mode)} · ${expiresAt} 前有效`;
-  setAuthStatus(`邮箱验证码已发往 ${response.masked_email} · ${deliveryNote}`);
+  return requestEmailOtpMod();
 }
 
 async function verifyEmailOtp() {
-  const challengeId = (authSession.challengeId || authChallengeInputEl.value || "").trim();
-  const code = authCodeInputEl.value.trim();
-  if (!challengeId) {
-    setAuthStatus("请先获取邮箱验证码", true);
-    return;
-  }
-  if (!code) {
-    setAuthStatus("请填写邮箱验证码", true);
-    return;
-  }
-  setAuthStatus("正在校验邮箱验证码");
-  const response = await postGatewayJson("/v1/auth/email-otp/verify", {
-    challenge_id: challengeId,
-    code,
-    resident_id: currentDesiredResidentId(),
-  });
-  persistSenderIdentity(response.resident_id);
-  if (authResidentInputEl) authResidentInputEl.value = response.resident_id;
-  sessionToken = response.session_token || null;
-  safeLocalStorageSet("lobster-session-token", sessionToken || "");
-  authSession = {
-    challengeId: null,
-    maskedEmail: response.email_masked,
-    expiresAtMs: null,
-    deliveryMode: null,
-  };
-  authChallengeInputEl.value = "";
-  authCodeInputEl.value = "";
-  persistAuthDraft();
-  await refreshFromGateway();
-  setAuthStatus(`已登录为 ${response.resident_id} · ${response.email_masked}`);
+  return verifyEmailOtpMod();
 }
 
 function exportFileExtension(format) {
@@ -9724,7 +8403,7 @@ async function exportHistory({ conversationId = null, includePublic = true } = {
     conversationId ? `正在导出会话：${conversationId}` : "正在导出全部可见历史",
   );
   const response = await fetch(`${gatewayUrl}/v1/export?${params.toString()}`, {
-    headers: gatewayJsonHeaders(),
+    headers: gatewayJsonHeaders(getSessionToken()),
   });
   let payload = null;
   try {
@@ -9757,6 +8436,7 @@ async function main() {
   await loadShellState();
   loadSenderIdentity();
   loadAuthDraft();
+  const authSession = getAuthSession();
   if (authSession.challengeId && authSession.maskedEmail) {
     setAuthStatus(`待完成验证码登录：${authSession.maskedEmail}`);
   } else {
@@ -9900,6 +8580,33 @@ providerDisconnectButtonEl?.addEventListener("click", async () => {
   } finally {
     updateGovernanceFormState();
   }
+});
+
+// Wire auth module to app.js runtime
+initAuth({
+  statusEl: authStatusEl,
+  requestFormEl: authRequestFormEl,
+  deliverySelectEl: authDeliverySelectEl,
+  residentInputEl: authResidentInputEl,
+  emailInputEl: authEmailInputEl,
+  mobileInputEl: authMobileInputEl,
+  deviceInputEl: authDeviceInputEl,
+  verifyFormEl: authVerifyFormEl,
+  challengeInputEl: authChallengeInputEl,
+  codeInputEl: authCodeInputEl,
+  loginCardEl: residentLoginCardEl,
+  loginOverlayEl: residentLoginOverlayEl,
+  hudLoginToggleEl: hudLoginToggleEl,
+}, {
+  postJson: postGatewayJson,
+  refreshFromGateway,
+  persistIdentity: persistSenderIdentity,
+  userProjection: userShellProjection,
+  gatewayUrl: () => gatewayUrl,
+  desiredResidentId: () => {
+    const value = authResidentInputEl?.value?.trim() || identityInputEl?.value?.trim();
+    return value || undefined;
+  },
 });
 
 authRequestFormEl?.addEventListener("submit", async (event) => {
@@ -10091,41 +8798,7 @@ if (hudRailToggleEl && sfcRailEl) {
   });
 }
 
-// Scene-first pages can temporarily clear UI chrome, similar to macOS showing the desktop.
-const sceneStageSelector = ".creative-stage, .public-square-stage, .world-entry-stage, .user-stage";
-const sceneClearStageEl = document.querySelector(sceneStageSelector);
-const sceneClearRestoreEl = document.querySelector(".creative-chat-frame, .public-square-chat, .user-chat-frame");
-const sceneHotspotEls = Array.from(document.querySelectorAll(".scene-hotspot"));
-let sceneHotspotPopoverEl = null;
-let sceneHotspotCloseTimer = null;
-
-function applySceneIntroState() {
-  if (!sceneClearStageEl || !document.body) return;
-  const variant = document.body.dataset.shellVariant || document.body.dataset.shellPage || "scene";
-  const key = `lobster-scene-intro-seen:${location.pathname}:${variant}`;
-  try {
-    if (window.localStorage?.getItem(key) === "1") {
-      document.body.classList.add("scene-intro-seen");
-      return;
-    }
-    document.body.classList.add("scene-intro-first");
-    window.localStorage?.setItem(key, "1");
-  } catch {
-    document.body.classList.add("scene-intro-first");
-  }
-}
-
-applySceneIntroState();
-
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, (char) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    "\"": "&quot;",
-    "'": "&#39;",
-  })[char]);
-}
+// escapeHtml moved to shell-message-render.js
 
 function initializeComposerSymbolTabs() {
   if (!composerSymbolMenuEl || composerSymbolMenuEl.dataset.symbolTabsReady === "true") return;
@@ -10270,122 +8943,15 @@ document.addEventListener("click", (event) => {
   setComposerSymbolMenuOpen(false);
 });
 
-function setSceneClearMode(enabled) {
-  if (enabled) {
-    closeSceneHotspotPopover();
-  }
-  document.body.classList.toggle("scene-clear-mode", enabled);
-}
+const sceneRuntime = initSceneRuntime({
+  onEscape: () => setComposerSymbolMenuOpen(false),
+  isRailOpen: () => Boolean(sfcRailEl?.classList.contains("open")),
+  closeRail: () => setSfcRailOpen(false),
+});
+sceneRuntime.bindTimeline(timelineEl);
 
-function isSceneClearMode() {
-  return document.body.classList.contains("scene-clear-mode");
-}
-
-function closeSceneHotspotPopover() {
-  if (sceneHotspotCloseTimer) {
-    clearTimeout(sceneHotspotCloseTimer);
-    sceneHotspotCloseTimer = null;
-  }
-  sceneHotspotPopoverEl?.remove();
-  sceneHotspotPopoverEl = null;
-  sceneHotspotEls.forEach((button) => button.removeAttribute("aria-expanded"));
-}
-
-function scheduleSceneHotspotClose(delayMs = 1200) {
-  if (sceneHotspotCloseTimer) clearTimeout(sceneHotspotCloseTimer);
-  sceneHotspotCloseTimer = setTimeout(() => closeSceneHotspotPopover(), delayMs);
-}
-
-function openSceneHotspotPopover(button) {
-  const stage = button.closest(sceneStageSelector);
-  if (!stage) return;
-  closeSceneHotspotPopover();
-  const title = button.dataset.hotspotTitle || button.textContent?.trim() || "热点";
-  const copy = button.dataset.hotspotCopy || "这里会承载后续场景交互。";
-  const buttonRect = button.getBoundingClientRect();
-  const stageRect = stage.getBoundingClientRect();
-  const left = Math.min(Math.max(buttonRect.left - stageRect.left + buttonRect.width / 2, 132), stageRect.width - 132);
-  const top = Math.min(Math.max(buttonRect.top - stageRect.top + buttonRect.height + 10, 72), stageRect.height - 112);
-  const popover = document.createElement("div");
-  popover.className = "scene-hotspot-popover";
-  popover.style.left = `${left}px`;
-  popover.style.top = `${top}px`;
-  const popoverTitle = document.createElement("div");
-  popoverTitle.className = "scene-hotspot-title";
-  popoverTitle.textContent = title;
-  const popoverCopy = document.createElement("div");
-  popoverCopy.className = "scene-hotspot-copy";
-  popoverCopy.textContent = copy;
-  popover.appendChild(popoverTitle);
-  popover.appendChild(popoverCopy);
-  stage.appendChild(popover);
-  button.setAttribute("aria-expanded", "true");
-  sceneHotspotPopoverEl = popover;
-}
-
-for (const button of sceneHotspotEls) {
-  const isNavigationHotspot = button.tagName?.toLowerCase() === "a" && button.getAttribute("href");
-  if (isNavigationHotspot) {
-    button.addEventListener("click", () => closeSceneHotspotPopover());
-    continue;
-  }
-  button.setAttribute("aria-expanded", "false");
-  button.addEventListener("mouseenter", () => openSceneHotspotPopover(button));
-  button.addEventListener("mouseleave", () => scheduleSceneHotspotClose(220));
-  button.addEventListener("focus", () => openSceneHotspotPopover(button));
-  button.addEventListener("blur", () => scheduleSceneHotspotClose(220));
-  button.addEventListener("click", (event) => {
-    event.stopPropagation();
-    openSceneHotspotPopover(button);
-    scheduleSceneHotspotClose(1600);
-  });
-}
-
-if (sceneClearStageEl) {
-  sceneClearStageEl.addEventListener("click", (event) => {
-    if (isSceneClearMode()) {
-      setSceneClearMode(false);
-      return;
-    }
-    if (event.target.closest(".message, .message-avatar, .message-quick-action")) return;
-    if (event.target.closest("a, button, input, textarea, select, [role='button']")) return;
-    if (event.target.closest(".creative-composer, .public-square-composer, .user-composer")) return;
-    if (event.target.closest(".creative-rail, .public-square-rail, .world-entry-rail, .user-rail")) return;
-    if (event.target.closest(".creative-hud, .public-square-hud, .world-entry-hud, .user-hud")) return;
-    if (event.target.closest(".scene-hotspot, .scene-hotspot-popover")) return;
-    setSceneClearMode(true);
-  });
-
-  timelineEl?.addEventListener("click", (event) => {
-    if (isSceneClearMode()) return;
-    if (event.target.closest("a, button, input, textarea, select, [role='button'], .message, .message-avatar, .message-quick-action")) {
-      return;
-    }
-    if (event.target === timelineEl || event.target.closest(".message-row, .message-stack")) {
-      setSceneClearMode(true);
-    }
-  });
-
-  sceneClearRestoreEl?.addEventListener("click", () => {
-    if (isSceneClearMode()) {
-      setSceneClearMode(false);
-    }
-  });
-
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
-      setComposerSymbolMenuOpen(false);
-    }
-    if (event.key === "Escape" && isSceneClearMode()) {
-      setSceneClearMode(false);
-    }
-    if (event.key === "Escape" && sfcRailEl?.classList.contains("open")) {
-      setSfcRailOpen(false);
-    }
-    if (event.key === "Escape") {
-      closeSceneHotspotPopover();
-    }
-  });
+function renderSceneHotspotsForRoom(room) {
+  sceneRuntime.renderSceneHotspotsForRoom(room);
 }
 
 // Close drawer when clicking outside
@@ -10402,4 +8968,53 @@ document.addEventListener("click", (event) => {
   }
 });
 
+initRail(
+  {
+    roomListEl,
+    residentListEl,
+    roomSearchInputEl,
+    roomToolbarNoteEl,
+    roomFilterButtons,
+    conversationOverviewEl,
+    roomDigestEl,
+  },
+  {
+    getRooms: () => state.rooms,
+    getActiveRoomId: () => activeRoomId,
+    setActiveRoomId: (id) => { activeRoomId = id; },
+    getRoomFilter: () => roomFilter,
+    setRoomFilter: (f) => { roomFilter = f; },
+    getRoomSearch: () => roomSearch,
+    setRoomSearch: (s) => { roomSearch = s; },
+    getGatewayUrl: () => gatewayUrl,
+    getShellPage: () => currentShellPage(),
+    getCurrentIdentity: () => currentIdentity(),
+    getRoomReadMarkers: () => roomReadMarkers,
+    persistRoomReadMarkers: () => persistRoomReadMarkers(),
+    createLine,
+    createPill,
+    clearChildren,
+    translateRoomKind,
+    translateRoomKindForShellPage,
+    roomHasDraft,
+    visiblePendingEchoCount,
+    visiblePendingEchoesForRoom,
+    roomSendErrors: () => roomSendErrors,
+    roomSyncLabel,
+    latestRoomQuickAction,
+    roomQuickActionSummary,
+    resolveRoomQuickPreview,
+    createRoomQuickActionPill,
+    createRoomQuickPreviewPill,
+    createRoomInlineActions,
+    ensureRoomQuickActions,
+    caretakerProfile,
+    caretakerPendingCount,
+    joinOrFallback,
+    roomLastActivity,
+    roomRouteLabel,
+  },
+);
+
+registerUnhandledRuntimeReporter();
 main();

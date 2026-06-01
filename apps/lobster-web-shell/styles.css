@@ -1,5 +1,6 @@
 :root {
   color-scheme: dark;
+  --im-scene-rail-width: 220px;
   --bg-deep: #05030d;
   --bg: #07050f;
   --bg-elevated: #0a0a0c;
@@ -98,7 +99,8 @@ body[data-shell-page="hub"][data-shell-variant="public-square"] .public-square-h
 body[data-shell-page="hub"][data-shell-variant="public-square"] .public-square-layout {
   min-height: 0;
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
+  grid-template-columns: var(--im-scene-rail-width, 220px) minmax(0, 1fr);
+  align-items: stretch;
   gap: 10px;
 }
 
@@ -380,7 +382,7 @@ body[data-shell-page="hub"][data-shell-variant="public-square"] .public-square-c
     top: 58px;
     left: 8px;
     z-index: 7;
-    width: 62px;
+    width: 78px;
     max-height: calc(100vh - 156px);
     padding: 7px 5px;
   }
@@ -994,7 +996,7 @@ body[data-shell-page="unified"] .badge {
 /* Unified layout - glass panel system */
 .layout {
   display: grid;
-  grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
+  grid-template-columns: 220px minmax(0, 1fr);
   gap: 16px;
   align-items: start;
   background:
@@ -1054,14 +1056,14 @@ body[data-shell-page="hub"] .layout {
 }
 
 .layout-chat {
-  grid-template-columns: minmax(280px, 320px) minmax(0, 1fr) minmax(
+  grid-template-columns: 220px minmax(0, 1fr) minmax(
       260px,
       320px
     );
 }
 
 .layout-chat-inline-detail {
-  grid-template-columns: minmax(280px, 320px) minmax(0, 1fr);
+  grid-template-columns: 220px minmax(0, 1fr);
 }
 
 .layout-single {
@@ -4707,6 +4709,37 @@ body[data-shell-page="user"] .message-quick-state {
   font-style: italic;
 }
 
+.message-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.message-action {
+  min-height: 26px;
+  padding: 3px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.68);
+  font: 700 12px/1 var(--font-ui);
+  cursor: pointer;
+}
+
+.message-action:hover,
+.message-action:focus-visible {
+  color: #fff;
+  border-color: rgba(201, 144, 57, 0.48);
+  background: rgba(201, 144, 57, 0.18);
+}
+
+.message-action-danger:hover,
+.message-action-danger:focus-visible {
+  border-color: rgba(214, 88, 88, 0.52);
+  background: rgba(214, 88, 88, 0.16);
+}
+
 .message-body-structured {
   white-space: normal;
 }
@@ -5751,7 +5784,7 @@ textarea:disabled {
 }
 
 body[data-workspace="chat"] .layout {
-  grid-template-columns: minmax(280px, 328px) minmax(0, 1fr) minmax(
+  grid-template-columns: 220px minmax(0, 1fr) minmax(
       252px,
       308px
     );
@@ -5759,11 +5792,11 @@ body[data-workspace="chat"] .layout {
 
 body[data-workspace="chat"][data-shell-page="user"] .layout,
 body[data-workspace="chat"][data-shell-page="admin"] .layout {
-  grid-template-columns: minmax(278px, 316px) minmax(0, 1fr);
+  grid-template-columns: 220px minmax(0, 1fr);
 }
 
 body[data-workspace="chat"][data-shell-page="admin"] .layout {
-  grid-template-columns: minmax(284px, 320px) minmax(0, 1fr) minmax(
+  grid-template-columns: 220px minmax(0, 1fr) minmax(
       268px,
       320px
     );
@@ -5834,18 +5867,30 @@ body[data-workspace="chat"][data-shell-page="admin"] .conversation {
 
 body[data-workspace="chat"][data-shell-page="user"] .layout-chat,
 body[data-workspace="chat"][data-shell-page="admin"] .layout-chat {
-  grid-template-columns: minmax(280px, 320px) minmax(0, 1fr);
+  grid-template-columns: 220px minmax(0, 1fr);
 }
 
 body[data-workspace="chat"][data-shell-page="user"] .layout-chat {
-  grid-template-columns: minmax(300px, 340px) minmax(0, 1fr);
+  grid-template-columns: 220px minmax(0, 1fr);
 }
 
 body[data-workspace="chat"][data-shell-page="admin"] .layout-chat {
-  grid-template-columns: minmax(290px, 330px) minmax(0, 1fr) minmax(
+  grid-template-columns: 220px minmax(0, 1fr) minmax(
       268px,
       320px
     );
+}
+
+@media (max-width: 1024px) {
+  body[data-workspace="chat"][data-shell-page="admin"] .layout-chat {
+    grid-template-columns: 200px minmax(0, 1fr) minmax(220px, 280px);
+  }
+}
+
+@media (max-width: 860px) {
+  body[data-workspace="chat"][data-shell-page="admin"] .layout-chat {
+    grid-template-columns: 200px minmax(0, 1fr);
+  }
 }
 
 body[data-shell-page="user"] .conversation-overview,
@@ -6297,11 +6342,11 @@ body[data-workspace="chat"] .layout {
 
 body[data-workspace="chat"][data-shell-page="user"] .layout,
 body[data-workspace="chat"][data-shell-page="unified"] .layout {
-  grid-template-columns: minmax(250px, 286px) minmax(0, 1fr);
+  grid-template-columns: 220px minmax(0, 1fr);
 }
 
 body[data-workspace="chat"][data-shell-page="admin"] .layout {
-  grid-template-columns: minmax(264px, 300px) minmax(0, 1fr) minmax(
+  grid-template-columns: 220px minmax(0, 1fr) minmax(
       248px,
       288px
     );
@@ -6849,18 +6894,18 @@ body[data-shell-page="admin"] {
 }
 
 body[data-workspace="chat"] .layout-user-shell {
-  grid-template-columns: minmax(280px, 324px) minmax(0, 1fr);
+  grid-template-columns: 220px minmax(0, 1fr);
 }
 
 body[data-workspace="chat"] .layout-admin-shell {
-  grid-template-columns: minmax(272px, 316px) minmax(0, 1fr) minmax(
+  grid-template-columns: 220px minmax(0, 1fr) minmax(
       250px,
       292px
     );
 }
 
 body[data-workspace="chat"] .layout-unified-shell {
-  grid-template-columns: minmax(250px, 292px) minmax(0, 1fr) minmax(
+  grid-template-columns: 220px minmax(0, 1fr) minmax(
       232px,
       280px
     );
@@ -7549,12 +7594,12 @@ body[data-shell-page="unified"] .layout {
 }
 
 body[data-shell-page="user"] .layout {
-  grid-template-columns: minmax(284px, 324px) minmax(0, 1fr);
+  grid-template-columns: 220px minmax(0, 1fr);
   border: 1px solid rgba(24, 105, 91, 0.08);
 }
 
 body[data-shell-page="admin"] .layout {
-  grid-template-columns: minmax(278px, 320px) minmax(0, 1fr) minmax(264px, 304px);
+  grid-template-columns: 220px minmax(0, 1fr) minmax(264px, 304px);
   border: 1px solid rgba(201, 144, 57, 0.12);
   background: linear-gradient(
     180deg,
@@ -8663,11 +8708,11 @@ body[data-shell-page="admin"] .layout {
 }
 
 body[data-workspace="chat"] .layout-user-shell {
-  grid-template-columns: minmax(220px, 250px) minmax(0, 1fr);
+  grid-template-columns: 220px minmax(0, 1fr);
 }
 
 body[data-workspace="chat"] .layout-admin-shell {
-  grid-template-columns: minmax(232px, 264px) minmax(0, 1fr);
+  grid-template-columns: 220px minmax(0, 1fr);
 }
 
 body[data-shell-page="user"] .sidebar-stack,
@@ -9461,7 +9506,7 @@ body[data-shell-page="user"] .thread-status-rail {
 body[data-workspace="chat"] .layout-user-shell,
 body[data-workspace="chat"] .layout-admin-shell,
 body[data-workspace="chat"] .layout-unified-shell {
-  grid-template-columns: minmax(280px, 320px) minmax(0, 1fr) !important;
+  grid-template-columns: 220px minmax(0, 1fr) !important;
 }
 
 body[data-shell-page="user"] .conversation-stage-side,
@@ -10311,7 +10356,7 @@ body[data-shell-page="unified"] .conversation-overview {
 }
 
 body[data-workspace="chat"] .layout-user-shell {
-  grid-template-columns: minmax(236px, 276px) minmax(0, 1fr);
+  grid-template-columns: 220px minmax(0, 1fr);
   gap: 14px;
 }
 
@@ -10422,9 +10467,8 @@ body[data-shell-page="user"] .identity-row {
   display: none !important;
 }
 
-/* User shell tail override: restore the three-column shell after historical cuts. */
 body[data-shell-page="user"] .layout-user-shell {
-  grid-template-columns: minmax(250px, 290px) minmax(0, 1.4fr) minmax(320px, 390px) !important;
+  grid-template-columns: 220px minmax(0, 1.4fr) minmax(320px, 390px) !important;
   gap: 14px !important;
   align-items: stretch !important;
 }
@@ -16948,7 +16992,7 @@ body[data-shell-page="admin"] .admin-conversation-tools button:hover {
 
 /* Admin management shell: collapsible category navigation */
 body[data-shell-page="admin"] .layout-admin-shell {
-  grid-template-columns: minmax(240px, 292px) minmax(440px, 1fr) minmax(280px, 340px);
+  grid-template-columns: minmax(200px, 240px) minmax(520px, 1fr) minmax(240px, 280px);
   align-items: stretch;
 }
 

@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>龙虾聊天 · 管理后台 (候选方案)</title>
+  <title>AJW聊天 · 管理后台</title>
   <link rel="icon" href="data:," />
-  <link rel="stylesheet" href="./styles.admin-ds.css" />
+  <link rel="stylesheet" href="./styles.admin-ds.css?v=20260518-input-rail-v1" />
 </head>
 <body class="admin-ds">
 
@@ -13,7 +13,7 @@
   <aside class="ds-sidebar" id="dsSidebar">
     <div class="ds-sidebar-logo">
       <div class="ds-sidebar-logo-icon">🦞</div>
-      <span class="ds-sidebar-logo-text">龙虾管理后台</span>
+      <span class="ds-sidebar-logo-text">AJW管理后台</span>
     </div>
 
     <nav class="ds-sidebar-nav">
@@ -90,9 +90,9 @@
     <!-- Top Bar -->
     <header class="ds-topbar">
       <div class="ds-topbar-left">
-        <span class="ds-topbar-brand"><span>🦞</span>龙虾聊天</span>
+        <span class="ds-topbar-brand"><span>🦞</span>AJW聊天</span>
         <span class="ds-topbar-divider"></span>
-        <span class="ds-topbar-subtitle">管理后台 v2 候选方案</span>
+        <span class="ds-topbar-subtitle">正式后台 · 单城 IM 运营台</span>
       </div>
       <div class="ds-topbar-right">
         <span class="ds-status-dot online" id="dsGatewayStatus">Gateway 在线</span>
@@ -117,22 +117,22 @@
           <div class="ds-stat-card success">
             <div class="ds-stat-label">Gateway 状态</div>
             <div class="ds-stat-value" id="statGateway">在线</div>
-            <div class="ds-stat-sub">wss://gw.lobster-chat.io · 延迟 12ms</div>
+            <div class="ds-stat-sub" id="statGatewaySub">本地预览数据 · 未连接 Gateway</div>
           </div>
           <div class="ds-stat-card">
             <div class="ds-stat-label">当前在线居民</div>
-            <div class="ds-stat-value">142</div>
-            <div class="ds-stat-sub">较昨日 +18</div>
+            <div class="ds-stat-value" id="statOnlineResidents">--</div>
+            <div class="ds-stat-sub" id="statOnlineSub">等待数据同步</div>
           </div>
           <div class="ds-stat-card accent">
             <div class="ds-stat-label">今日消息量</div>
-            <div class="ds-stat-value">8,421</div>
-            <div class="ds-stat-sub">较昨日 +12.3%</div>
+            <div class="ds-stat-value" id="statTodayMessages">--</div>
+            <div class="ds-stat-sub" id="statMessageSub">按当前可见会话统计</div>
           </div>
           <div class="ds-stat-card warning">
             <div class="ds-stat-label">待处理异常</div>
-            <div class="ds-stat-value">3</div>
-            <div class="ds-stat-sub">消息审核 2 · 登录异常 1</div>
+            <div class="ds-stat-value" id="statPendingAlerts">--</div>
+            <div class="ds-stat-sub" id="statAlertSub">按审核与日志状态统计</div>
           </div>
         </div>
 
@@ -146,7 +146,7 @@
             <div class="ds-event-list">
               <div class="ds-event-item">
                 <span class="ds-event-time">14:32</span>
-                <span class="ds-event-text">居民 <strong>@chenxiaoming</strong> 登录成功 · IP 114.25.18.9 (上海)</span>
+                <span class="ds-event-text">居民 <strong>@resident_demo</strong> 登录成功 · IP 192.0.2.1</span>
                 <span class="ds-event-type info">登录</span>
               </div>
               <div class="ds-event-item">
@@ -182,13 +182,12 @@
               <span class="ds-card-title">Gateway 连接详情</span>
             </div>
             <div style="font-size:13px; color:var(--ds-text-secondary); line-height:2;">
-              <div style="display:flex;justify-content:space-between;"><span>端点地址</span><span style="color:var(--ds-text);font-family:var(--ds-font-mono);font-size:12px;">wss://gw.lobster-chat.io/ws</span></div>
-              <div style="display:flex;justify-content:space-between;"><span>连接状态</span><span class="ds-tag success">已连接</span></div>
-              <div style="display:flex;justify-content:space-between;"><span>当前连接数</span><span style="color:var(--ds-text);">247 / 500</span></div>
-              <div style="display:flex;justify-content:space-between;"><span>消息吞吐</span><span style="color:var(--ds-text);">142 msg/s</span></div>
-              <div style="display:flex;justify-content:space-between;"><span>平均延迟</span><span style="color:var(--ds-text);">12ms</span></div>
-              <div style="display:flex;justify-content:space-between;"><span>上次重连</span><span style="color:var(--ds-text);">14:05:22 · 成功</span></div>
-              <div style="display:flex;justify-content:space-between;"><span>证书到期</span><span style="color:var(--ds-text);">2026-09-14</span></div>
+              <div style="display:flex;justify-content:space-between;"><span>端点地址</span><span id="dsGatewayEndpoint" style="color:var(--ds-text);font-family:var(--ds-font-mono);font-size:12px;">未连接</span></div>
+              <div style="display:flex;justify-content:space-between;"><span>连接状态</span><span id="dsGatewayConnection" class="ds-tag default">本地预览</span></div>
+              <div style="display:flex;justify-content:space-between;"><span>当前居民</span><span id="dsGatewayResident" style="color:var(--ds-text);">--</span></div>
+              <div style="display:flex;justify-content:space-between;"><span>可见会话</span><span id="dsGatewayRoomCount" style="color:var(--ds-text);">--</span></div>
+              <div style="display:flex;justify-content:space-between;"><span>可见消息</span><span id="dsGatewayMessageCount" style="color:var(--ds-text);">--</span></div>
+              <div style="display:flex;justify-content:space-between;"><span>上次同步</span><span id="dsGatewayLastSync" style="color:var(--ds-text);">--</span></div>
             </div>
           </div>
         </div>
@@ -218,8 +217,8 @@
             </select>
           </div>
           <div class="ds-toolbar-right">
-            <button class="ds-btn ds-btn-outline ds-btn-sm">导出列表</button>
-            <button class="ds-btn ds-btn-primary ds-btn-sm">+ 新建居民</button>
+            <button class="ds-btn ds-btn-outline ds-btn-sm" type="button" data-admin-action="export-residents">导出列表</button>
+            <button class="ds-btn ds-btn-primary ds-btn-sm" type="button" data-admin-action="create-resident">+ 新建居民</button>
           </div>
         </div>
 
@@ -329,8 +328,8 @@
             </select>
           </div>
           <div class="ds-toolbar-right">
-            <button class="ds-btn ds-btn-outline ds-btn-sm">批量通过</button>
-            <button class="ds-btn ds-btn-primary ds-btn-sm">刷新</button>
+            <button class="ds-btn ds-btn-outline ds-btn-sm" type="button" data-admin-action="batch-approve-messages">批量通过</button>
+            <button class="ds-btn ds-btn-primary ds-btn-sm" type="button" data-admin-action="refresh-messages">刷新</button>
           </div>
         </div>
 
@@ -375,7 +374,7 @@
           <div class="ds-card">
             <div class="ds-card-header">
               <span class="ds-card-title">居民权限组</span>
-              <button class="ds-btn ds-btn-outline ds-btn-xs">+ 新建权限组</button>
+              <button class="ds-btn ds-btn-outline ds-btn-xs" type="button" data-admin-action="create-permission-group">+ 新建权限组</button>
             </div>
             <div style="font-size:13px;">
               <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--ds-border-light);">
@@ -438,7 +437,7 @@
               </div>
               <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;">
                 <div>
-                  <strong>#龙虾文学社</strong>
+                  <strong>#AJW文学社</strong>
                   <div style="color:var(--ds-text-muted);font-size:12px;">白名单制 · 仅限正式居民</div>
                 </div>
                 <span class="ds-tag info">白名单</span>
@@ -451,7 +450,7 @@
         <div class="ds-card" style="margin-top:20px;">
           <div class="ds-card-header">
             <span class="ds-card-title">邀请码管理</span>
-            <button class="ds-btn ds-btn-primary ds-btn-xs">+ 生成邀请码</button>
+            <button class="ds-btn ds-btn-primary ds-btn-xs" type="button" data-admin-action="generate-invite">+ 生成邀请码</button>
           </div>
           <div class="ds-table-wrap" style="border:none;box-shadow:none;">
             <table class="ds-table" id="inviteTable">
@@ -469,6 +468,10 @@
               </thead>
               <tbody id="inviteTableBody"></tbody>
             </table>
+            <div class="ds-pagination">
+              <span class="ds-pagination-info"></span>
+              <div class="ds-pagination-btns"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -561,6 +564,24 @@
             <span class="ds-tag success">活跃</span>
           </div>
         </div>
+
+        <div class="ds-page-section" style="margin-top:1.5rem;">
+          <div class="ds-toolbar">
+            <h3 style="margin:0;">系统参数（Gateway 实时）</h3>
+            <div class="ds-toolbar-right">
+              <span id="sysConfigGatewayStatus" style="font-size:12px;color:var(--ds-text-secondary);"></span>
+              <button class="ds-btn-outline ds-btn-sm" data-admin-action="refresh-sysconfig" style="margin-left:0.5rem;">刷新</button>
+            </div>
+          </div>
+          <div id="sysConfigEditor" style="margin-top:0.75rem;">
+            <p style="color:var(--ds-text-muted);font-size:13px;">点击"刷新"从 Gateway 加载当前系统参数，或添加新的键值对。</p>
+          </div>
+          <div class="ds-toolbar" style="margin-top:0.75rem;padding-top:0.75rem;border-top:1px solid var(--ds-border-light);">
+            <input type="text" id="sysConfigNewKey" placeholder="参数键名" style="width:180px;margin-right:0.5rem;" />
+            <input type="text" id="sysConfigNewValue" placeholder="参数值" style="width:260px;margin-right:0.5rem;" />
+            <button class="ds-btn-primary ds-btn-sm" data-admin-action="add-sysconfig">添加参数</button>
+          </div>
+        </div>
       </div>
 
       <!-- ======== MODULE: 日志与告警 ======== -->
@@ -588,8 +609,8 @@
             <input type="text" class="ds-input" placeholder="搜索关键词…" id="logSearch" style="width:200px;" />
           </div>
           <div class="ds-toolbar-right">
-            <button class="ds-btn ds-btn-outline ds-btn-sm">导出日志</button>
-            <button class="ds-btn ds-btn-outline ds-btn-sm">清空已处理</button>
+            <button class="ds-btn ds-btn-outline ds-btn-sm" type="button" data-admin-action="export-logs">导出日志</button>
+            <button class="ds-btn ds-btn-outline ds-btn-sm" type="button" data-admin-action="clear-processed-logs">清空已处理</button>
           </div>
         </div>
 
@@ -637,6 +658,7 @@
   </aside>
 
   <!-- ============ SCRIPTS ============ -->
+  <script src="./admin-ds-data.js"></script>
   <script src="./admin-ds.js"></script>
 </body>
 </html>

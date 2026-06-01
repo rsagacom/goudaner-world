@@ -129,6 +129,63 @@ Clear-screen rule:
 - clicking empty scene space hides text/chrome layers so the composed pixel scene can be viewed cleanly
 - clicking empty scene space again restores text/chrome layers
 
+## Resident rail as room entry
+
+The resident-facing left rail is both a conversation list and a resident directory.
+
+Required behavior:
+
+- the rail can scroll independently when resident/conversation count grows
+- the rail has keyword search for resident name, room title, route label, and latest message preview
+- direct-message resident avatars represent personal room entrances
+- clicking a resident avatar asks for confirmation before switching into that resident's room/private chat
+- public/group room rows remain normal channel entries and should not masquerade as personal room entrances
+
+This interaction keeps `find resident -> enter room -> private chat` on one direct path.
+It should be backed by `conversation_shell` and room profile metadata, not by page-local lists that only exist in H5.
+
+## Room customization layers
+
+User room/private-chat environments should be editable through two explicit layers.
+
+### 1. Image layer
+
+`image_layer` describes the visible room surface.
+
+Suggested fields:
+
+- composed background asset id / URL
+- image intrinsic width and height
+- aspect ratio and fit mode
+- palette / time-of-day hint
+- owner avatar placement hint
+- optional foreground/decor asset references
+- safety status for public or visitor-visible assets
+
+The image layer is responsible for the coherent scene. It should not be reconstructed by scattering random sprites in H5 unless a future editor deliberately outputs a stable composed scene.
+
+### 2. Hotspot layer
+
+`hotspot_layer` describes interaction regions over the image layer.
+
+Suggested fields:
+
+- hotspot id
+- normalized bounds tied to the image coordinate system
+- label
+- tooltip copy
+- action type, such as `open_private_room`, `open_panel`, `open_album`, `open_notice`, `open_storefront`, or `open_helper`
+- visibility rule by role/device
+- fallback label for terminal and wearable clients
+
+Hotspot coordinates must be anchored to the same coordinate system as the image layer. If the renderer changes scale or fit mode, it must transform hotspot bounds together with the image instead of letting labels drift away from visible objects.
+
+### Contract rule
+
+Room customization belongs in gateway-provided room configuration.
+
+H5 may render and edit it, but must not become the only source of truth. TUI should degrade the same configuration into symbolic room entries; wearable clients should degrade it into compact cards or action chips.
+
 ## Personal avatar decision
 
 The lobster mascot should not be the permanent room occupant.

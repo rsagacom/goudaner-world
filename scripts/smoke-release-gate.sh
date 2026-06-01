@@ -56,6 +56,8 @@ export TUI_BIN="${TUI_BIN:-$(dirname "$GATEWAY_BIN")/lobster-tui}"
 run_shell_step "cli channel smoke" "$ROOT_DIR/scripts/smoke-cli-channel.sh"
 run_shell_step "auth registration smoke" "$ROOT_DIR/scripts/smoke-auth-registration.sh"
 run_shell_step "resident mainline smoke" "$ROOT_DIR/scripts/smoke-resident-mainline.sh"
+run_shell_step "shell dual HTTP smoke" "$ROOT_DIR/scripts/smoke-shell-dual-http.sh"
+run_shell_step "shell direct HTTP smoke" "$ROOT_DIR/scripts/smoke-shell-direct-http.sh"
 run_shell_step "web shell smoke" "$ROOT_DIR/scripts/smoke-web-shell.sh"
 run_step "terminal smoke" python3 "$ROOT_DIR/scripts/test_start_terminal.py"
 

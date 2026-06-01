@@ -149,6 +149,11 @@ test("hub shell gateway send clears input and leaves exactly one committed row",
     assert.equal(composerInput.value, "", "composer input must be cleared immediately after send");
     assert.equal(matchingRows.length, 1, "pending echo must be replaced by exactly one committed row");
     assert.equal(matchingRows[0]?.classList.contains("self"), true, "committed row must be on the right");
+    assert.match(
+      matchingRows[0]?.dataset.messageId || "",
+      /^msg:test-shell-message:/,
+      "committed row must expose stable data-message-id for audits and message actions",
+    );
     assert.equal(
       matchingRows[0]?.querySelector(".message-pending"),
       null,
@@ -159,6 +164,36 @@ test("hub shell gateway send clears input and leaves exactly one committed row",
       /待同步|正在投递|发送失败|待重发/,
       "committed row must not show pending or failed copy",
     );
+  } finally {
+    app.cleanup();
+  }
+});
+
+test("hub shell keeps local-memory gateway composer online without upstream provider", serial, async () => {
+  const app = await loadHubShellApp({
+    useGeneratedFixtures: true,
+    generatedShellFixture: "generated/state.contract.json",
+    locationSearch: "?gateway=http://127.0.0.1:50651&identity=qa-a",
+    gatewayBaseUrl: "http://127.0.0.1:50651",
+    localStorageEntries: { "lobster-identity": "qa-a" },
+    gatewayProviderState: {
+      mode: "local-memory",
+      reachable: true,
+      connection_state: "Disconnected",
+      base_url: null,
+    },
+  });
+  try {
+    const { document } = app;
+    const composerInput = document.querySelector("#composer-input");
+    const composerSend = document.querySelector("#composer-send");
+
+    assert.equal(document.body.dataset.gatewayConnection, "online");
+    assert.equal(composerInput?.disabled, false);
+    composerInput.value = "local gateway online";
+    composerInput.dispatchEvent(new Event("input", { bubbles: true }));
+    assert.equal(composerSend?.disabled, false);
+    assert.doesNotMatch(composerInput?.placeholder || "", /离线|同步恢复/);
   } finally {
     app.cleanup();
   }
@@ -200,6 +235,11 @@ test("hub shell gateway send failure keeps input cleared and shows failed pendin
       matchingRows[0]?.classList.contains("self"),
       true,
       "failed pending row must stay on the right",
+    );
+    assert.equal(
+      matchingRows[0]?.dataset.messageSide,
+      "self",
+      "failed pending row must keep the same side contract as committed self messages",
     );
     assert.ok(
       matchingRows[0]?.querySelector(".message-pending-failed"),
@@ -259,6 +299,73 @@ test("hub shell failed pending bubble can retry and become one committed row", s
     assert.equal(matchingRows[0]?.querySelector(".message-pending-failed"), null);
     assert.doesNotMatch(matchingRows[0]?.textContent || "", /发送失败|待重发/);
     assert.equal(composerInput.value, "", "retry must keep composer cleared");
+  } finally {
+    app.cleanup();
+  }
+});
+
+test("hub shell self messages expose edit and recall actions backed by gateway state", serial, async () => {
+  const app = await loadHubShellApp({
+    useGeneratedFixtures: true,
+    generatedShellFixture: "generated/state.contract.json",
+    locationSearch: "?gateway=http://127.0.0.1:50651&identity=qa1",
+    gatewayBaseUrl: "http://127.0.0.1:50651",
+    localStorageEntries: { "lobster-identity": "qa1" },
+  });
+  try {
+    const { document, window } = app;
+    window.confirm = () => true;
+    const composerForm = document.querySelector("#composer");
+    const composerInput = document.querySelector("#composer-input");
+    const text = `hub-actions-${Date.now()}`;
+    const editedText = `${text}-edited`;
+
+    composerInput.value = text;
+    composerInput.dispatchEvent(new Event("input", { bubbles: true }));
+    composerForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    for (let i = 0; i < 8; i += 1) {
+      await flushAsyncWork();
+    }
+
+    const sentRow = Array.from(document.querySelectorAll(".message-row")).find((row) =>
+      (row.textContent || "").includes(text),
+    );
+    assert.ok(sentRow, "sent self row should render");
+    const editButton = sentRow.querySelector('[data-message-action="edit"]');
+    const recallButton = sentRow.querySelector('[data-message-action="recall"]');
+    assert.ok(editButton, "self committed row should expose edit action");
+    assert.ok(recallButton, "self committed row should expose recall action");
+
+    editButton.click();
+    assert.equal(composerInput.value, text);
+    assert.equal(composerForm.dataset.editingMessageId?.startsWith("msg:test-shell-message:"), true);
+    composerInput.value = editedText;
+    composerInput.dispatchEvent(new Event("input", { bubbles: true }));
+    composerForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    for (let i = 0; i < 8; i += 1) {
+      await flushAsyncWork();
+    }
+
+    const editedRow = Array.from(document.querySelectorAll(".message-row")).find((row) =>
+      (row.textContent || "").includes(editedText),
+    );
+    assert.ok(editedRow, "edited self row should render");
+    assert.ok(editedRow.querySelector(".message-edited"), "edited self row should show edited chip");
+    assert.equal(composerForm.dataset.editingMessageId || "", "");
+
+    const editedRecallButton = editedRow.querySelector('[data-message-action="recall"]');
+    assert.ok(editedRecallButton, "edited self row should still expose recall action");
+    editedRecallButton.click();
+    for (let i = 0; i < 8; i += 1) {
+      await flushAsyncWork();
+    }
+
+    const recalledRow = Array.from(document.querySelectorAll(".message-row")).find((row) =>
+      row.querySelector(".message-body-recalled"),
+    );
+    assert.ok(recalledRow, "recalled row should render");
+    assert.equal(recalledRow.querySelector(".message-body")?.textContent, "消息已撤回");
+    assert.doesNotMatch(recalledRow.textContent || "", new RegExp(editedText));
   } finally {
     app.cleanup();
   }

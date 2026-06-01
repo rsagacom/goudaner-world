@@ -73,7 +73,7 @@ body[data-shell-variant="creative-terminal"]::after {
 .creative-layout {
   min-height: 0;
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
+  grid-template-columns: var(--im-scene-rail-width, 220px) minmax(0, 1fr);
   gap: 10px;
 }
 
@@ -343,7 +343,7 @@ body[data-shell-variant="creative-terminal"]::after {
     top: 58px;
     left: 8px;
     z-index: 7;
-    width: 62px;
+    width: 78px;
     max-height: calc(100vh - 156px);
     padding: 7px 5px;
   }
@@ -575,7 +575,7 @@ body::before {
 
 .creative-layout {
   display: grid;
-  grid-template-columns: 112px minmax(0, 1fr);
+  grid-template-columns: var(--im-scene-rail-width, 220px) minmax(0, 1fr);
   gap: 14px;
   flex: 1;
   min-height: 0;
@@ -671,11 +671,39 @@ body::before {
   text-transform: uppercase;
 }
 
+.creative-rail-search {
+  width: 100%;
+  min-height: 30px;
+  padding: 6px 8px;
+  border: 1px solid rgba(220, 185, 106, 0.34);
+  background: rgba(12, 9, 8, 0.78);
+  color: var(--creative-cream);
+  font: 12px var(--creative-font-body);
+  letter-spacing: 0;
+  outline: none;
+}
+
+.creative-rail-search::placeholder {
+  color: rgba(255, 242, 201, 0.48);
+}
+
+.creative-rail-search:focus {
+  border-color: var(--creative-cyan);
+  box-shadow: 0 0 0 1px rgba(120, 191, 209, 0.32);
+}
+
 .creative-room-list,
 .creative-rail .room-section-list {
   list-style: none;
   margin: 0;
   padding: 0;
+}
+
+.creative-room-list {
+  flex: 1 1 auto;
+  min-height: 112px;
+  overflow: auto;
+  padding-right: 2px;
 }
 
 .creative-rail .room-section,
@@ -751,6 +779,18 @@ body::before {
   font-size: 12px;
   font-weight: 800;
   line-height: 1;
+}
+
+.creative-rail .room-avatar[data-resident-room-entry] {
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+}
+
+.creative-rail .room-avatar[data-resident-room-entry]:hover,
+.creative-rail .room-avatar[data-resident-room-entry]:focus {
+  border-color: var(--creative-cyan);
+  background: #78bfd1;
+  color: #0a0f10;
 }
 
 .creative-rail .room-name {
@@ -1375,7 +1415,7 @@ body::before {
   }
 
   .creative-layout {
-    grid-template-columns: 88px minmax(0, 1fr);
+    grid-template-columns: 78px minmax(0, 1fr);
     gap: 10px;
   }
 
@@ -1565,5 +1605,202 @@ body::before {
   .creative-composer #composer-send {
     min-width: 74px;
     font-size: 18px;
+  }
+}
+
+/* ===== 像素场景布局兜底（覆盖后续标准IM样式冲突） ===== */
+.creative-shell.creative-shell {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(100vw, 1640px);
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 12px;
+  gap: 10px;
+  overflow: hidden;
+  background: none;
+}
+
+.creative-hud.creative-hud {
+  min-height: 50px;
+  padding: 8px 14px;
+  background:
+    linear-gradient(90deg, rgba(33, 21, 11, 0.88), rgba(72, 45, 20, 0.70)),
+    url("assets/pixel/chinese-modern-city/ui/hud_top_bar.avif") center / cover no-repeat;
+  border: 2px solid #f3ca78;
+  box-shadow: 0 0 0 3px rgba(29, 17, 8, 0.94), 0 8px 0 rgba(0, 0, 0, 0.32);
+}
+
+.creative-layout.creative-layout {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: var(--im-scene-rail-width, 220px) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.creative-rail.creative-rail {
+  min-width: 0;
+  padding: 10px 8px;
+  overflow: auto;
+  background:
+    url("assets/pixel/chinese-modern-city/ui/hud_left_nav.avif") center / cover no-repeat,
+    rgba(232, 204, 137, 0.90);
+  border: 2px solid #2c1b0d;
+  box-shadow: 0 0 0 3px rgba(246, 219, 151, 0.56), 0 8px 0 rgba(0, 0, 0, 0.28);
+}
+
+.creative-stage.creative-stage {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  background:
+    url("assets/pixel/creative-interior.avif") center / cover no-repeat,
+    #1b110a;
+  border: 3px solid #27190f;
+  box-shadow: 0 0 0 3px #f1c978, 0 12px 0 rgba(0, 0, 0, 0.34);
+  image-rendering: pixelated;
+}
+
+.creative-chat-frame.creative-chat-frame {
+  position: absolute;
+  right: 14px;
+  bottom: 96px;
+  z-index: 4;
+  width: min(560px, 47%);
+  max-height: 38vh;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.creative-chat-bar.creative-chat-bar {
+  max-height: 38vh;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+  border: 0;
+}
+
+.creative-chat-log.creative-chat-log {
+  max-height: 34vh;
+  padding: 4px 2px 8px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.creative-composer.creative-composer {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 12px;
+  z-index: 5;
+  padding: 8px;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  background:
+    url("assets/pixel/chinese-modern-city/ui/chat_composer_bar.avif") center / cover no-repeat,
+    rgba(44, 27, 12, 0.90);
+  border: 3px solid #f2c879;
+  box-shadow: 0 0 0 3px rgba(33, 19, 10, 0.94), 0 7px 0 rgba(0, 0, 0, 0.32);
+}
+
+.creative-composer-field.creative-composer-field {
+  min-height: 44px;
+  padding: 6px 10px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  background: rgba(255, 244, 208, 0.88);
+  border: 2px solid #2f1d0f;
+}
+
+.creative-composer.creative-composer textarea {
+  width: 100%;
+  min-height: 30px;
+  padding: 4px 0;
+  color: #241409;
+  background: transparent;
+  border: none;
+  outline: none;
+  resize: none;
+  font-family: var(--creative-font-body);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.creative-composer.creative-composer #composer-send {
+  min-width: 86px;
+  min-height: 44px;
+  color: #fff3cc;
+  background: #963f19;
+  border: 2px solid #ffd987;
+}
+
+.creative-rail.creative-rail .rail-item {
+  min-height: 56px;
+}
+
+@media (max-width: 820px) {
+  .creative-shell.creative-shell {
+    padding: 8px;
+    gap: 8px;
+  }
+
+  .creative-hud.creative-hud {
+    min-height: 44px;
+    padding: 7px 9px;
+  }
+
+  .creative-layout.creative-layout {
+    display: block;
+    min-height: 0;
+  }
+
+  .creative-rail.creative-rail {
+    position: absolute;
+    top: 58px;
+    left: 8px;
+    z-index: 7;
+    width: 78px;
+    max-height: calc(100vh - 156px);
+    padding: 7px 5px;
+  }
+
+  .creative-stage.creative-stage {
+    min-height: calc(100vh - 68px);
+  }
+
+  .creative-chat-frame.creative-chat-frame {
+    left: 76px;
+    right: 8px;
+    bottom: 82px;
+    width: auto;
+    max-height: 36vh;
+  }
+
+  .creative-chat-log.creative-chat-log {
+    max-height: 36vh;
+  }
+
+  .creative-composer.creative-composer {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+
+  .creative-composer-field.creative-composer-field {
+    min-height: 42px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .creative-composer.creative-composer textarea {
+    min-height: 34px;
   }
 }

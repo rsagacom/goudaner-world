@@ -328,7 +328,7 @@ mod tests {
     fn sample_message() -> MessageEnvelope {
         MessageEnvelope {
             message_id: MessageId("msg-1".into()),
-            conversation_id: ConversationId("dm:builder:rsaga".into()),
+            conversation_id: ConversationId("dm:rsaga:builder".into()),
             sender: IdentityId("rsaga".into()),
             reply_to_message_id: None,
             sender_device: DeviceId("desktop-1".into()),
@@ -349,7 +349,7 @@ mod tests {
     fn bootstraps_direct_session_with_two_members() {
         let mut manager = SkeletonSecureSessionManager::new();
         let group = manager
-            .bootstrap_direct(&ConversationId("dm:builder:rsaga".into()), direct_members())
+            .bootstrap_direct(&ConversationId("dm:rsaga:builder".into()), direct_members())
             .expect("direct group should bootstrap");
         assert_eq!(group.kind, MlsGroupKind::Direct);
         assert_eq!(group.scope, ConversationScope::Private);
@@ -396,7 +396,7 @@ mod tests {
     #[test]
     fn seal_and_open_roundtrip_message() {
         let mut manager = SkeletonSecureSessionManager::new();
-        let conversation_id = ConversationId("dm:builder:rsaga".into());
+        let conversation_id = ConversationId("dm:rsaga:builder".into());
         manager
             .bootstrap_direct(&conversation_id, direct_members())
             .expect("direct group should bootstrap");
@@ -411,7 +411,7 @@ mod tests {
     fn rejects_sender_outside_group() {
         let mut manager = SkeletonSecureSessionManager::new();
         manager
-            .bootstrap_direct(&ConversationId("dm:builder:rsaga".into()), direct_members())
+            .bootstrap_direct(&ConversationId("dm:rsaga:builder".into()), direct_members())
             .expect("direct group should bootstrap");
         let mut message = sample_message();
         message.sender = IdentityId("intruder".into());
@@ -422,7 +422,7 @@ mod tests {
     fn snapshot_roundtrip_preserves_groups() {
         let mut manager = SkeletonSecureSessionManager::new();
         manager
-            .bootstrap_direct(&ConversationId("dm:builder:rsaga".into()), direct_members())
+            .bootstrap_direct(&ConversationId("dm:rsaga:builder".into()), direct_members())
             .expect("direct group should bootstrap");
         let snapshot = manager.snapshot();
 
@@ -430,7 +430,7 @@ mod tests {
         restored.restore(snapshot);
 
         let group = restored
-            .group_state(&ConversationId("dm:builder:rsaga".into()))
+            .group_state(&ConversationId("dm:rsaga:builder".into()))
             .expect("restored group should exist");
         assert_eq!(group.kind, MlsGroupKind::Direct);
         assert_eq!(group.members.len(), 2);
@@ -439,7 +439,7 @@ mod tests {
     #[test]
     fn skeleton_manager_serializes_plaintext_into_skeleton_ciphertext() {
         let mut manager = SkeletonSecureSessionManager::new();
-        let conversation_id = ConversationId("dm:builder:rsaga".into());
+        let conversation_id = ConversationId("dm:rsaga:builder".into());
         manager
             .bootstrap_direct(&conversation_id, direct_members())
             .expect("direct group should bootstrap");

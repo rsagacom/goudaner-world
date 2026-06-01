@@ -218,6 +218,36 @@ pub struct SceneLandmark {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SceneImageLayer {
+    pub layer_id: String,
+    pub preset: String,
+    pub asset_hint: String,
+    pub aspect_ratio_permyriad: u16,
+    pub owner_editable: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SceneHotspot {
+    pub hotspot_id: String,
+    pub label: String,
+    pub sprite_hint: String,
+    pub interaction_hint: String,
+    pub x_permyriad: u16,
+    pub y_permyriad: u16,
+    pub width_permyriad: u16,
+    pub height_permyriad: u16,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SceneHotspotLayer {
+    pub layer_id: String,
+    pub coordinate_system: String,
+    pub owner_editable: bool,
+    #[serde(default)]
+    pub hotspots: Vec<SceneHotspot>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SceneMetadata {
     pub scope: SceneScope,
     pub render_style: SceneRenderStyle,
@@ -229,6 +259,10 @@ pub struct SceneMetadata {
     pub primary_avatar: Option<PixelAvatarProfile>,
     #[serde(default)]
     pub assistant_slots: Vec<AgentSceneSlot>,
+    #[serde(default)]
+    pub image_layer: Option<SceneImageLayer>,
+    #[serde(default)]
+    pub hotspot_layer: Option<SceneHotspotLayer>,
     pub landmarks: Vec<SceneLandmark>,
 }
 
@@ -748,6 +782,8 @@ mod tests {
                 can_edit_scene: false,
                 can_trade_goods: false,
             }],
+            image_layer: None,
+            hotspot_layer: None,
             landmarks: vec![SceneLandmark {
                 slot_id: "lord-hall".into(),
                 label: "城主府".into(),
@@ -780,6 +816,8 @@ mod tests {
                 can_edit_scene: true,
                 can_trade_goods: false,
             }],
+            image_layer: None,
+            hotspot_layer: None,
             landmarks: vec![],
         };
 

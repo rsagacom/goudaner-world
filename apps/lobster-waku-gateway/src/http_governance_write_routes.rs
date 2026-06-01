@@ -7,18 +7,29 @@ use tiny_http::{Request, Response, StatusCode};
 use transport_waku::WakuGatewayResponse;
 
 use crate::{
-    GatewayRuntime, GatewayStateNotifier, PublishSafetyAdvisoryRequest, PublishWorldNoticeRequest,
-    ReviewSafetyReportRequest, SanctionResidentRequest, SubmitSafetyReportRequest,
-    UpdateCityTrustRequest, http_support::json_header,
+    GatewayRuntime, GatewayStateNotifier, IdentityId, PublishSafetyAdvisoryRequest,
+    PublishWorldNoticeRequest, ReviewSafetyReportRequest, SanctionResidentRequest,
+    SubmitSafetyReportRequest, UpdateCityTrustRequest,
+    http_support::{authorization_bearer_token, json_header},
 };
 
 pub(crate) type HttpResponse = Response<Cursor<Vec<u8>>>;
+
+fn unauthorized(message: String) -> HttpResponse {
+    Response::from_string(
+        serde_json::to_string(&WakuGatewayResponse::Error { message })
+            .unwrap_or_else(|_| "{\"error\":true}".into()),
+    )
+    .with_status_code(StatusCode(401))
+    .with_header(json_header())
+}
 
 pub(crate) fn handle_post_publish_world_notice(
     runtime: &Arc<Mutex<GatewayRuntime>>,
     notifier: &Arc<GatewayStateNotifier>,
     request: &mut Request,
 ) -> HttpResponse {
+    let auth_token = authorization_bearer_token(request);
     let mut body = Vec::new();
     if let Err(error) = request.as_reader().read_to_end(&mut body) {
         return Response::from_string(format!("{{\"error\":\"{error}\"}}"))
@@ -28,10 +39,16 @@ pub(crate) fn handle_post_publish_world_notice(
 
     match serde_json::from_slice::<PublishWorldNoticeRequest>(&body) {
         Ok(payload) => {
-            let result = runtime
-                .lock()
-                .expect("gateway runtime mutex poisoned")
-                .publish_world_notice(payload);
+            let result = {
+                let mut runtime = runtime.lock().expect("gateway runtime mutex poisoned");
+                if let Some(token) = auth_token.as_deref() {
+                    let actor = IdentityId(payload.actor_id.clone());
+                    if let Err(message) = runtime.validate_bearer_session_actor(token, &actor) {
+                        return unauthorized(message);
+                    }
+                }
+                runtime.publish_world_notice(payload)
+            };
             match result {
                 Ok(notice) => {
                     notifier.notify_changed();
@@ -65,6 +82,7 @@ pub(crate) fn handle_post_update_city_trust(
     notifier: &Arc<GatewayStateNotifier>,
     request: &mut Request,
 ) -> HttpResponse {
+    let auth_token = authorization_bearer_token(request);
     let mut body = Vec::new();
     if let Err(error) = request.as_reader().read_to_end(&mut body) {
         return Response::from_string(format!("{{\"error\":\"{error}\"}}"))
@@ -74,10 +92,16 @@ pub(crate) fn handle_post_update_city_trust(
 
     match serde_json::from_slice::<UpdateCityTrustRequest>(&body) {
         Ok(payload) => {
-            let result = runtime
-                .lock()
-                .expect("gateway runtime mutex poisoned")
-                .update_city_trust(payload);
+            let result = {
+                let mut runtime = runtime.lock().expect("gateway runtime mutex poisoned");
+                if let Some(token) = auth_token.as_deref() {
+                    let actor = IdentityId(payload.actor_id.clone());
+                    if let Err(message) = runtime.validate_bearer_session_actor(token, &actor) {
+                        return unauthorized(message);
+                    }
+                }
+                runtime.update_city_trust(payload)
+            };
             match result {
                 Ok(record) => {
                     notifier.notify_changed();
@@ -111,6 +135,7 @@ pub(crate) fn handle_post_submit_safety_report(
     notifier: &Arc<GatewayStateNotifier>,
     request: &mut Request,
 ) -> HttpResponse {
+    let auth_token = authorization_bearer_token(request);
     let mut body = Vec::new();
     if let Err(error) = request.as_reader().read_to_end(&mut body) {
         return Response::from_string(format!("{{\"error\":\"{error}\"}}"))
@@ -120,10 +145,16 @@ pub(crate) fn handle_post_submit_safety_report(
 
     match serde_json::from_slice::<SubmitSafetyReportRequest>(&body) {
         Ok(payload) => {
-            let result = runtime
-                .lock()
-                .expect("gateway runtime mutex poisoned")
-                .submit_safety_report(payload);
+            let result = {
+                let mut runtime = runtime.lock().expect("gateway runtime mutex poisoned");
+                if let Some(token) = auth_token.as_deref() {
+                    let reporter = IdentityId(payload.reporter_id.clone());
+                    if let Err(message) = runtime.validate_bearer_session_actor(token, &reporter) {
+                        return unauthorized(message);
+                    }
+                }
+                runtime.submit_safety_report(payload)
+            };
             match result {
                 Ok(report) => {
                     notifier.notify_changed();
@@ -157,6 +188,7 @@ pub(crate) fn handle_post_review_safety_report(
     notifier: &Arc<GatewayStateNotifier>,
     request: &mut Request,
 ) -> HttpResponse {
+    let auth_token = authorization_bearer_token(request);
     let mut body = Vec::new();
     if let Err(error) = request.as_reader().read_to_end(&mut body) {
         return Response::from_string(format!("{{\"error\":\"{error}\"}}"))
@@ -166,10 +198,16 @@ pub(crate) fn handle_post_review_safety_report(
 
     match serde_json::from_slice::<ReviewSafetyReportRequest>(&body) {
         Ok(payload) => {
-            let result = runtime
-                .lock()
-                .expect("gateway runtime mutex poisoned")
-                .review_safety_report(payload);
+            let result = {
+                let mut runtime = runtime.lock().expect("gateway runtime mutex poisoned");
+                if let Some(token) = auth_token.as_deref() {
+                    let actor = IdentityId(payload.actor_id.clone());
+                    if let Err(message) = runtime.validate_bearer_session_actor(token, &actor) {
+                        return unauthorized(message);
+                    }
+                }
+                runtime.review_safety_report(payload)
+            };
             match result {
                 Ok(report) => {
                     notifier.notify_changed();
@@ -203,6 +241,7 @@ pub(crate) fn handle_post_publish_safety_advisory(
     notifier: &Arc<GatewayStateNotifier>,
     request: &mut Request,
 ) -> HttpResponse {
+    let auth_token = authorization_bearer_token(request);
     let mut body = Vec::new();
     if let Err(error) = request.as_reader().read_to_end(&mut body) {
         return Response::from_string(format!("{{\"error\":\"{error}\"}}"))
@@ -212,10 +251,16 @@ pub(crate) fn handle_post_publish_safety_advisory(
 
     match serde_json::from_slice::<PublishSafetyAdvisoryRequest>(&body) {
         Ok(payload) => {
-            let result = runtime
-                .lock()
-                .expect("gateway runtime mutex poisoned")
-                .publish_safety_advisory(payload);
+            let result = {
+                let mut runtime = runtime.lock().expect("gateway runtime mutex poisoned");
+                if let Some(token) = auth_token.as_deref() {
+                    let actor = IdentityId(payload.actor_id.clone());
+                    if let Err(message) = runtime.validate_bearer_session_actor(token, &actor) {
+                        return unauthorized(message);
+                    }
+                }
+                runtime.publish_safety_advisory(payload)
+            };
             match result {
                 Ok(advisory) => {
                     notifier.notify_changed();
@@ -249,6 +294,7 @@ pub(crate) fn handle_post_sanction_resident(
     notifier: &Arc<GatewayStateNotifier>,
     request: &mut Request,
 ) -> HttpResponse {
+    let auth_token = authorization_bearer_token(request);
     let mut body = Vec::new();
     if let Err(error) = request.as_reader().read_to_end(&mut body) {
         return Response::from_string(format!("{{\"error\":\"{error}\"}}"))
@@ -258,10 +304,16 @@ pub(crate) fn handle_post_sanction_resident(
 
     match serde_json::from_slice::<SanctionResidentRequest>(&body) {
         Ok(payload) => {
-            let result = runtime
-                .lock()
-                .expect("gateway runtime mutex poisoned")
-                .sanction_resident(payload);
+            let result = {
+                let mut runtime = runtime.lock().expect("gateway runtime mutex poisoned");
+                if let Some(token) = auth_token.as_deref() {
+                    let actor = IdentityId(payload.actor_id.clone());
+                    if let Err(message) = runtime.validate_bearer_session_actor(token, &actor) {
+                        return unauthorized(message);
+                    }
+                }
+                runtime.sanction_resident(payload)
+            };
             match result {
                 Ok(sanction) => {
                     notifier.notify_changed();

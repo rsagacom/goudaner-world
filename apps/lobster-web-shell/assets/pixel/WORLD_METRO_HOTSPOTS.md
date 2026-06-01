@@ -7,7 +7,7 @@
 - Desktop background: `assets/pixel/composed/world-metro-station-scene-v1.avif`
 - Mobile background: `assets/pixel/composed/world-metro-station-scene-v1-mobile.avif`
 - PNG master: `assets/pixel/composed/world-metro-station-scene-v1.png`
-- Source PNG from image generation: `assets/pixel/composed/world-metro-station-scene-v1.source.png`
+- Source PNG from image generation: `/Volumes/AJW-Data/Projects/lobster-chat-assets-archive/20260516-web-source-assets/composed/world-metro-station-scene-v1.source.png`
 
 ## Desktop Hotspots
 

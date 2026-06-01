@@ -131,14 +131,36 @@ pub(crate) fn handle_get_cities(runtime: &Arc<Mutex<GatewayRuntime>>) -> HttpRes
         .with_header(json_header())
 }
 
-pub(crate) fn handle_get_residents(runtime: &Arc<Mutex<GatewayRuntime>>) -> HttpResponse {
-    let read_plan = runtime
-        .lock()
-        .expect("gateway runtime mutex poisoned")
-        .federation_read_plan();
-    let snapshot = read_plan.federated_governance_snapshot();
-    let residents = GatewayRuntime::resident_directory(&snapshot);
-    Response::from_string(serde_json::to_string(&residents).unwrap_or_else(|_| "[]".into()))
+pub(crate) fn handle_get_residents(
+    runtime: &Arc<Mutex<GatewayRuntime>>,
+    query_params: &HashMap<String, String>,
+) -> HttpResponse {
+    let search = query_params
+        .get("q")
+        .map(|value| value.trim())
+        .filter(|value| !value.is_empty())
+        .map(|value| value.to_lowercase());
+    let runtime = runtime.lock().expect("gateway runtime mutex poisoned");
+    let residents = runtime.enrich_resident_directory();
+    let filtered: Vec<_> = if let Some(search) = search {
+        residents
+            .into_iter()
+            .filter(|entry| {
+                entry.resident_id.to_lowercase().contains(&search)
+                    || entry
+                        .active_cities
+                        .iter()
+                        .any(|city| city.to_lowercase().contains(&search))
+                    || entry
+                        .roles
+                        .iter()
+                        .any(|role| role.to_lowercase().contains(&search))
+            })
+            .collect()
+    } else {
+        residents
+    };
+    Response::from_string(serde_json::to_string(&filtered).unwrap_or_else(|_| "[]".into()))
         .with_status_code(StatusCode(200))
         .with_header(json_header())
 }
@@ -296,6 +318,100 @@ pub(crate) fn handle_get_export(
         .with_status_code(StatusCode(400))
         .with_header(json_header()),
     }
+}
+
+pub(crate) fn handle_get_admin_summary(runtime: &Arc<Mutex<GatewayRuntime>>) -> HttpResponse {
+    let summary = runtime
+        .lock()
+        .expect("gateway runtime mutex poisoned")
+        .admin_summary();
+    Response::from_string(serde_json::to_string(&summary).unwrap_or_else(|_| "{}".into()))
+        .with_status_code(StatusCode(200))
+        .with_header(json_header())
+}
+
+pub(crate) fn handle_get_admin_conversations(
+    runtime: &Arc<Mutex<GatewayRuntime>>,
+) -> HttpResponse {
+    let conversations = runtime
+        .lock()
+        .expect("gateway runtime mutex poisoned")
+        .admin_conversations();
+    Response::from_string(
+        serde_json::to_string(&conversations).unwrap_or_else(|_| "[]".into()),
+    )
+    .with_status_code(StatusCode(200))
+    .with_header(json_header())
+}
+
+pub(crate) fn handle_get_admin_messages(
+    runtime: &Arc<Mutex<GatewayRuntime>>,
+    query_params: &HashMap<String, String>,
+) -> HttpResponse {
+    let conversation_id = match query_params.get("conversation_id") {
+        Some(id) if !id.trim().is_empty() => ConversationId(id.clone()),
+        _ => {
+            return Response::from_string(
+                serde_json::to_string(&serde_json::json!({
+                    "error": "conversation_id query parameter required"
+                }))
+                .unwrap_or_else(|_| "{}".into()),
+            )
+            .with_status_code(StatusCode(400))
+            .with_header(json_header());
+        }
+    };
+    let limit = query_params
+        .get("limit")
+        .and_then(|v| v.trim().parse::<usize>().ok())
+        .unwrap_or(50)
+        .min(200);
+    let audit = runtime
+        .lock()
+        .expect("gateway runtime mutex poisoned")
+        .admin_message_audit(&conversation_id, limit);
+    match audit {
+        Some(audit) => {
+            Response::from_string(serde_json::to_string(&audit).unwrap_or_else(|_| "{}".into()))
+                .with_status_code(StatusCode(200))
+                .with_header(json_header())
+        }
+        None => Response::from_string("{\"messages\":[],\"total_count\":0,\"returned_count\":0}")
+            .with_status_code(StatusCode(200))
+            .with_header(json_header()),
+    }
+}
+
+pub(crate) fn handle_get_admin_residents(
+    runtime: &Arc<Mutex<GatewayRuntime>>,
+) -> HttpResponse {
+    let residents = runtime
+        .lock()
+        .expect("gateway runtime mutex poisoned")
+        .admin_residents();
+    Response::from_string(serde_json::to_string(&residents).unwrap_or_else(|_| "[]".into()))
+        .with_status_code(StatusCode(200))
+        .with_header(json_header())
+}
+
+pub(crate) fn handle_get_admin_rooms(runtime: &Arc<Mutex<GatewayRuntime>>) -> HttpResponse {
+    let rooms = runtime
+        .lock()
+        .expect("gateway runtime mutex poisoned")
+        .admin_rooms_detail();
+    Response::from_string(serde_json::to_string(&rooms).unwrap_or_else(|_| "[]".into()))
+        .with_status_code(StatusCode(200))
+        .with_header(json_header())
+}
+
+pub(crate) fn handle_get_admin_config(runtime: &Arc<Mutex<GatewayRuntime>>) -> HttpResponse {
+    let config = runtime
+        .lock()
+        .expect("gateway runtime mutex poisoned")
+        .admin_get_config();
+    Response::from_string(serde_json::to_string(&config).unwrap_or_else(|_| "{}".into()))
+        .with_status_code(StatusCode(200))
+        .with_header(json_header())
 }
 
 pub(crate) fn handle_get_cli_inbox(

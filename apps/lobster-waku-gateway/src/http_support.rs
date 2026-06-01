@@ -1,7 +1,7 @@
 use std::{collections::HashMap, path::PathBuf};
 
 use chat_core::{ConversationId, IdentityId};
-use tiny_http::Header;
+use tiny_http::{Header, Request};
 
 use crate::{CliAddress, ExportFormat};
 
@@ -39,8 +39,27 @@ pub(crate) fn cors_methods_header() -> Header {
 }
 
 pub(crate) fn cors_headers_header() -> Header {
-    Header::from_bytes("Access-Control-Allow-Headers", "Content-Type")
-        .expect("static cors headers header should be valid")
+    Header::from_bytes(
+        "Access-Control-Allow-Headers",
+        "Content-Type, Authorization",
+    )
+    .expect("static cors headers header should be valid")
+}
+
+pub(crate) fn authorization_bearer_token(request: &Request) -> Option<String> {
+    request
+        .headers()
+        .iter()
+        .find(|header| header.field.equiv("Authorization"))
+        .and_then(|header| {
+            let value = header.value.as_str().trim();
+            value
+                .strip_prefix("Bearer ")
+                .or_else(|| value.strip_prefix("bearer "))
+                .map(str::trim)
+                .filter(|token| !token.is_empty())
+                .map(str::to_string)
+        })
 }
 
 pub(crate) fn split_path_and_query(url: &str) -> (&str, HashMap<String, String>) {

@@ -343,6 +343,80 @@ test("gateway creative resident send clears composer and posts once", serial, as
   }
 });
 
+test("gateway creative resident Enter key sends and Shift Enter keeps a draft", serial, async () => {
+  const app = await loadUserShellApp({
+    useGeneratedFixtures: true,
+    generatedShellFixture: "generated/state.contract.json",
+    locationSearch: "?gateway=http://127.0.0.1:50651",
+    gatewayBaseUrl: "http://127.0.0.1:50651",
+    localStorageEntries: {
+      "lobster-identity": "qa2",
+    },
+  });
+  try {
+    const { document, fetchCalls } = app;
+    const composerInput = document.querySelector("#composer-input");
+    assert.ok(composerInput);
+    assert.equal(composerInput.disabled, false);
+
+    composerInput.value = "换行草稿";
+    composerInput.dispatchEvent(new Event("input", { bubbles: true }));
+    composerInput.dispatchEvent(new Event("keydown", { key: "Enter", shiftKey: true, bubbles: true, cancelable: true }));
+    await flushAsyncWork();
+    assert.equal(
+      fetchCalls.filter((url) => url === "http://127.0.0.1:50651/v1/shell/message").length,
+      0,
+    );
+    assert.equal(composerInput.value, "换行草稿");
+
+    composerInput.dispatchEvent(new Event("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await flushAsyncWork();
+    await flushAsyncWork();
+
+    assert.equal(composerInput.value, "");
+    assert.equal(
+      fetchCalls.filter((url) => url === "http://127.0.0.1:50651/v1/shell/message").length,
+      1,
+    );
+  } finally {
+    app.cleanup();
+  }
+});
+
+test("Enter sends on scene composer regardless of viewport width", serial, async () => {
+  const app = await loadUserShellApp({
+    useGeneratedFixtures: true,
+    generatedShellFixture: "generated/state.contract.json",
+    locationSearch: "?gateway=http://127.0.0.1:50651",
+    gatewayBaseUrl: "http://127.0.0.1:50651",
+    localStorageEntries: { "lobster-identity": "qa2" },
+  });
+  try {
+    const { document, fetchCalls } = app;
+    const composerForm = document.querySelector("#composer");
+    const composerInput = document.querySelector("#composer-input");
+    assert.ok(composerForm);
+    assert.ok(composerInput);
+
+    // Ensure the composer has a scene-composer class
+    composerForm.classList.add("public-square-composer");
+
+    composerInput.value = "移动端发送测试";
+    composerInput.dispatchEvent(new Event("input", { bubbles: true }));
+    composerInput.dispatchEvent(new Event("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await flushAsyncWork();
+    await flushAsyncWork();
+
+    assert.equal(composerInput.value, "");
+    assert.equal(
+      fetchCalls.filter((url) => url === "http://127.0.0.1:50651/v1/shell/message").length,
+      1,
+    );
+  } finally {
+    app.cleanup();
+  }
+});
+
 test("gateway creative resident send commits one stable self bubble with avatar", serial, async () => {
   const app = await loadUserShellApp({
     useGeneratedFixtures: true,
@@ -726,6 +800,12 @@ test("creative resident shell can hydrate from conversation_shell and scene_rend
     const overviewActionButton = Array.from(overviewActions?.querySelectorAll("button") || []).find(
       (node) => /合同跟进委托|跟进委托/.test(node.textContent || ""),
     );
+    const gatewayHotspots = Array.from(document.querySelectorAll(".scene-hotspot[data-hotspot-source='gateway']"));
+    const creativeStage = document.querySelector(".creative-stage, .user-stage");
+    const creativeStageImage = () =>
+      typeof creativeStage?.style?.getPropertyValue === "function"
+        ? creativeStage.style.getPropertyValue("--creative-scene-image")
+        : creativeStage?.style?.["--creative-scene-image"] || "";
 
     assert.ok(activeRoom);
     assert.match(activeRoom.textContent || "", /合同线程标题 · 广场群聊/);
@@ -759,9 +839,45 @@ test("creative resident shell can hydrate from conversation_shell and scene_rend
     assert.equal(overviewActionButton?.textContent, "合同跟进委托");
     assert.match(overviewProgress?.textContent || "", /待回执/);
     assert.match(overviewProgress?.textContent || "", /已回执/);
+    assert.equal(gatewayHotspots.length, 1);
+    assert.equal(gatewayHotspots[0]?.dataset?.hotspotId, "notice-board");
+    assert.match(gatewayHotspots[0]?.textContent || "", /公告牌/);
+    assert.equal(gatewayHotspots[0]?.style?.left, "72%");
+    assert.equal(gatewayHotspots[0]?.style?.top, "22%");
+    assert.equal(creativeStage?.dataset?.imageLayerId, "image-layer");
+    assert.equal(creativeStage?.dataset?.imageLayerPreset, "contract-square-night");
+    assert.match(
+      creativeStageImage(),
+      /hub-main-city-scene-v1(?:-day)?-256\.png/,
+    );
+
+    const directRoom = Array.from(document.querySelectorAll(".room-button")).find((node) =>
+      /居所 · builder|居所直聊/.test(node.textContent || ""),
+    );
+    directRoom?.click();
+    assert.equal(creativeStage?.dataset?.imageLayerPreset, "contract-private-room");
+    assert.match(
+      creativeStageImage(),
+      /creative-room-scene-v2(?:-day)?-256\.png/,
+    );
   } finally {
     app.cleanup();
   }
+});
+
+test("contract scene render carries gateway-owned image and hotspot layers", async () => {
+  const payload = JSON.parse(
+    await fs.readFile(new URL("../generated/state.contract.json", import.meta.url), "utf8"),
+  );
+  const scenes = payload?.scene_render?.scenes || [];
+  const publicScene = scenes.find((scene) => scene.conversation_id === "room:world:lobby");
+  const directScene = scenes.find((scene) => scene.conversation_id === "dm:builder:rsaga");
+
+  assert.equal(publicScene?.image_layer?.layer_id, "image-layer");
+  assert.equal(publicScene?.hotspot_layer?.coordinate_system, "scene-permyriad");
+  assert.equal(publicScene?.hotspot_layer?.hotspots?.[0]?.label, "公告牌");
+  assert.equal(directScene?.image_layer?.preset, "contract-private-room");
+  assert.equal(directScene?.hotspot_layer?.hotspots?.[0]?.label, "工作台");
 });
 
 test("contract action templates override local defaults for card and workflow actions", serial, async () => {
@@ -925,6 +1041,49 @@ test("creative resident rail exposes unread badge and latest preview as IM list 
   }
 });
 
+test("creative resident rail searches residents and exposes avatar room entry confirmation", serial, async () => {
+  const app = await loadUserShellApp();
+  try {
+    const { document, window } = app;
+    const searchInput = document.querySelector("#room-search-input");
+    const residentRoom = Array.from(document.querySelectorAll(".room-button")).find((node) =>
+      /内测同伴|居民私信/.test(node.textContent || ""),
+    );
+    const publicRoom = Array.from(document.querySelectorAll(".room-button")).find((node) =>
+      /世界广场/.test(node.textContent || ""),
+    );
+
+    assert.ok(searchInput);
+    assert.match(searchInput.placeholder || "", /搜索居民/);
+    assert.ok(residentRoom);
+    assert.ok(publicRoom);
+    publicRoom.click();
+
+    searchInput.value = "内测";
+    searchInput.dispatchEvent({ type: "input", target: searchInput });
+
+    const filteredRooms = Array.from(document.querySelectorAll(".room-button"));
+    assert.ok(filteredRooms.length >= 1);
+    assert.ok(filteredRooms.every((node) => /内测同伴|居民私信/.test(node.textContent || "")));
+
+    const avatar = filteredRooms[0]?.querySelector(".room-avatar[data-resident-room-entry]");
+    let confirmMessage = "";
+    window.confirm = (message) => {
+      confirmMessage = message;
+      return true;
+    };
+
+    assert.ok(avatar);
+    avatar.click();
+
+    assert.match(confirmMessage, /进入「.+」的房间私聊？/);
+    assert.match(document.querySelector(".room-button.active")?.textContent || "", /内测同伴|居民私信/);
+    assert.equal(searchInput.value, "");
+  } finally {
+    app.cleanup();
+  }
+});
+
 test("creative rail CSS keeps IM metadata visible in the session list", serial, async () => {
   const creativeCss = await fs.readFile(new URL("../styles.creative.css", import.meta.url), "utf8");
   const pixelCss = await fs.readFile(new URL("../styles.pixel-map.css", import.meta.url), "utf8");
@@ -935,6 +1094,9 @@ test("creative rail CSS keeps IM metadata visible in the session list", serial, 
   assert.doesNotMatch(hiddenRule, /\.creative-rail \.room-preview/);
   assert.doesNotMatch(hiddenRule, /\.creative-rail \.room-badges/);
   assert.doesNotMatch(pixelHiddenRule, /body\[data-shell-variant="creative-terminal"\] \.creative-room-list/);
+  assert.match(creativeCss, /\.creative-rail-search/);
+  assert.match(creativeCss, /\.creative-room-list\s*\{[\s\S]*overflow: auto;/);
+  assert.match(creativeCss, /\.creative-rail \.room-avatar\[data-resident-room-entry\]/);
   assert.match(creativeCss, /\.creative-rail \.room-unread-badge/);
 });
 
@@ -1022,15 +1184,18 @@ test("user compatibility route redirects to creative.html without old UI", seria
   assert.equal(html.includes('URLSearchParams'), true);
 });
 
-test("resident message bubbles keep system/avatar rhythm readable", serial, async () => {
-  const userCss = await fs.readFile(new URL("../styles.user.css", import.meta.url), "utf8");
-  const systemAvatarBlock = userCss.match(
-    /body\[data-shell-page="user"\] \.wechat-messages \.message-row\[data-message-kind="system"\] \.message-avatar\s*\{[^}]*\}/,
-  )?.[0] || "";
+test("deprecated user styles are not part of the web runtime", serial, async () => {
+  const html = await fs.readFile(new URL("../user.html", import.meta.url), "utf8");
+  const entries = ["../index.html", "../creative.html", "../admin.html", "../admin-ds.html", "../unified.html", "../world-square.html"];
 
-  assert.match(userCss, /message-row\[data-message-kind="system"\][\s\S]*justify-content:\s*flex-start/);
-  assert.match(systemAvatarBlock, /display:\s*grid\s*!important/);
-  assert.doesNotMatch(systemAvatarBlock, /display:\s*none/);
-  assert.match(userCss, /message-row\[data-grouped="true"\][\s\S]*\.message-avatar[\s\S]*visibility:\s*visible/);
-  assert.match(userCss, /message-row\s*\{[^}]*margin:\s*0 0 clamp/);
+  assert.equal(html.includes("styles.user.css"), false);
+  await assert.rejects(
+    fs.readFile(new URL("../styles.user.css", import.meta.url), "utf8"),
+    /ENOENT/,
+  );
+
+  for (const entry of entries) {
+    const source = await fs.readFile(new URL(entry, import.meta.url), "utf8");
+    assert.equal(source.includes("styles.user.css"), false, `${entry} must not load deprecated user CSS`);
+  }
 });

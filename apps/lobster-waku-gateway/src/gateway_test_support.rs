@@ -151,7 +151,19 @@ pub(super) fn http_json(
     path: &str,
     body: Option<&serde_json::Value>,
 ) -> (u16, serde_json::Value) {
-    let (status, _headers, body) = http_raw(method, base_url, path, body);
+    let (status, payload) = http_json_with_headers(method, base_url, path, &[], body);
+    (status, payload)
+}
+
+pub(super) fn http_json_with_headers(
+    method: &str,
+    base_url: &str,
+    path: &str,
+    extra_headers: &[(&str, &str)],
+    body: Option<&serde_json::Value>,
+) -> (u16, serde_json::Value) {
+    let (status, _headers, body) =
+        http_raw_with_headers(method, base_url, path, extra_headers, body);
     let payload = if body.trim().is_empty() {
         serde_json::Value::Null
     } else {
@@ -166,13 +178,27 @@ pub(super) fn http_raw(
     path: &str,
     body: Option<&serde_json::Value>,
 ) -> (u16, String, String) {
+    http_raw_with_headers(method, base_url, path, &[], body)
+}
+
+pub(super) fn http_raw_with_headers(
+    method: &str,
+    base_url: &str,
+    path: &str,
+    extra_headers: &[(&str, &str)],
+    body: Option<&serde_json::Value>,
+) -> (u16, String, String) {
     let addr = base_url.trim_start_matches("http://");
     let mut stream = TcpStream::connect(addr).expect("connect local gateway http server");
     let body_bytes = body
         .map(|value| serde_json::to_vec(value).expect("encode json body"))
         .unwrap_or_default();
+    let extra_headers = extra_headers
+        .iter()
+        .map(|(name, value)| format!("{name}: {value}\r\n"))
+        .collect::<String>();
     let request = format!(
-        "{method} {path} HTTP/1.1\r\nHost: {addr}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        "{method} {path} HTTP/1.1\r\nHost: {addr}\r\nContent-Type: application/json\r\n{extra_headers}Content-Length: {}\r\nConnection: close\r\n\r\n",
         body_bytes.len()
     );
     stream

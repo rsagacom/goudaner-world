@@ -13,6 +13,8 @@ def main() -> int:
 
     assert "smoke-auth-registration.sh" in text
     assert "smoke-resident-mainline.sh" in text
+    assert "smoke-shell-dual-http.sh" in text
+    assert "smoke-shell-direct-http.sh" in text
     assert "smoke-cli-channel.sh" in text
     assert "test_start_terminal.py" in text
     assert "smoke-provider-federation.sh" in text
@@ -21,6 +23,8 @@ def main() -> int:
     assert 'run_shell_step "cli channel smoke" "$ROOT_DIR/scripts/smoke-cli-channel.sh"' in text
     assert 'run_shell_step "auth registration smoke" "$ROOT_DIR/scripts/smoke-auth-registration.sh"' in text
     assert 'run_shell_step "resident mainline smoke" "$ROOT_DIR/scripts/smoke-resident-mainline.sh"' in text
+    assert 'run_shell_step "shell dual HTTP smoke" "$ROOT_DIR/scripts/smoke-shell-dual-http.sh"' in text
+    assert 'run_shell_step "shell direct HTTP smoke" "$ROOT_DIR/scripts/smoke-shell-direct-http.sh"' in text
     assert 'run_shell_step "web shell smoke" "$ROOT_DIR/scripts/smoke-web-shell.sh"' in text
     assert 'run_shell_step "provider federation smoke" "$ROOT_DIR/scripts/smoke-provider-federation.sh"' in text
     assert 'export GATEWAY_BIN="' in text

@@ -77,7 +77,10 @@ impl GatewayRuntime {
             scene_summary: None,
             room_variant: None,
             room_motif: None,
+            image_layer: None,
+            hotspot_layer: None,
             is_frozen: false,
+            unread_count: 0,
             messages: room_messages,
         };
         let subtitle = Self::shell_subtitle(&room, "system");

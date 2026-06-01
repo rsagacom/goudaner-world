@@ -25,6 +25,6 @@
   "initial_surface": "RoomList",
   "offline_cache_budget_mb": 64,
   "supports_background_resync": false,
-  "gateway_base_url": "http://127.0.0.1:63386",
+  "gateway_base_url": "http://127.0.0.1:60631",
   "refresh_interval_ms": 4000
 }

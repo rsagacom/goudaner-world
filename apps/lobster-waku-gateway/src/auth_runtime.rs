@@ -1,5 +1,6 @@
 use super::*;
 use sha2::{Digest, Sha256};
+use std::collections::BTreeSet;
 
 impl GatewayRuntime {
     pub(crate) fn normalize_email(value: &str) -> Option<String> {
@@ -143,6 +144,167 @@ impl GatewayRuntime {
         let digest = Sha256::digest(seed.as_bytes());
         let number = u32::from_be_bytes([digest[0], digest[1], digest[2], digest[3]]) % 1_000_000;
         format!("{number:06}")
+    }
+
+    pub(crate) fn hash_session_token(token: &str) -> String {
+        Self::hash_registration_handle("session-token", token)
+    }
+
+    pub(crate) fn issue_auth_session(
+        &mut self,
+        resident_id: &IdentityId,
+        challenge_id: &str,
+        now_ms: i64,
+    ) -> (String, AuthSessionView) {
+        self.auth_sessions
+            .retain(|session| session.revoked_at_ms.is_none() && session.expires_at_ms >= now_ms);
+        let entropy = format!(
+            "{}:{}:{}:{}",
+            challenge_id,
+            resident_id.0,
+            now_ms,
+            self.next_message_id()
+        );
+        let token_body = hex::encode(Sha256::digest(entropy.as_bytes()));
+        let session_token = format!("lbst_{token_body}");
+        let session_id = format!("session:{}", self.next_message_id());
+        let expires_at_ms = now_ms + 30 * 24 * 60 * 60 * 1000;
+        let session = AuthSession {
+            session_id: session_id.clone(),
+            token_hash_sha256: Self::hash_session_token(&session_token),
+            resident_id: resident_id.clone(),
+            issued_at_ms: now_ms,
+            expires_at_ms,
+            revoked_at_ms: None,
+        };
+        self.auth_sessions.push(session);
+        (
+            session_token,
+            AuthSessionView {
+                session_id,
+                resident_id: resident_id.0.clone(),
+                issued_at_ms: now_ms,
+                expires_at_ms,
+            },
+        )
+    }
+
+    pub(crate) fn validate_bearer_session_actor(
+        &self,
+        token: &str,
+        actor: &IdentityId,
+    ) -> Result<(), String> {
+        let token = token.trim();
+        if token.is_empty() {
+            return Err("authorization bearer token required".into());
+        }
+        let token_hash_sha256 = Self::hash_session_token(token);
+        let now_ms = Self::now_ms();
+        let Some(session) = self
+            .auth_sessions
+            .iter()
+            .find(|session| session.token_hash_sha256 == token_hash_sha256)
+        else {
+            return Err("invalid or expired session".into());
+        };
+        if session.revoked_at_ms.is_some() || session.expires_at_ms < now_ms {
+            return Err("invalid or expired session".into());
+        }
+        if session.resident_id != *actor {
+            return Err(format!(
+                "sender {} does not match authenticated session {}",
+                actor.0, session.resident_id.0
+            ));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn resolve_bearer_session(&self, token: &str) -> Result<AuthSession, String> {
+        let token = token.trim();
+        if token.is_empty() {
+            return Err("authorization bearer token required".into());
+        }
+        let token_hash_sha256 = Self::hash_session_token(token);
+        let now_ms = Self::now_ms();
+        let Some(session) = self
+            .auth_sessions
+            .iter()
+            .find(|session| session.token_hash_sha256 == token_hash_sha256)
+        else {
+            return Err("invalid or expired session".into());
+        };
+        if session.revoked_at_ms.is_some() || session.expires_at_ms < now_ms {
+            return Err("invalid or expired session".into());
+        }
+        Ok(session.clone())
+    }
+
+    pub(crate) fn auth_session_projection(
+        &self,
+        token: &str,
+    ) -> Result<AuthSessionResponse, String> {
+        let session = self.resolve_bearer_session(token)?;
+        let resident_id = session.resident_id.clone();
+        let mut roles = BTreeSet::from(["resident".to_string()]);
+        let mut capabilities = BTreeSet::from([
+            "direct.open".to_string(),
+            "export.own".to_string(),
+            "shell.message.edit_own".to_string(),
+            "shell.message.recall_own".to_string(),
+            "shell.message.send".to_string(),
+        ]);
+        if self.actor_is_world_steward(&resident_id) {
+            roles.insert("world_steward".into());
+            capabilities.extend([
+                "world.notice.publish".to_string(),
+                "world.safety.advisory.publish".to_string(),
+                "world.safety.resident.sanction".to_string(),
+                "world.safety.review".to_string(),
+                "world.trust.update".to_string(),
+            ]);
+        }
+
+        let mut city_roles = Vec::new();
+        for membership in self.memberships.iter().filter(|membership| {
+            membership.resident_id == resident_id && membership.state == MembershipState::Active
+        }) {
+            match membership.role {
+                CityRole::Lord => {
+                    roles.insert("city_lord".into());
+                }
+                CityRole::Steward => {
+                    roles.insert("steward".into());
+                }
+                CityRole::Resident => {}
+            }
+            let permissions = membership
+                .role
+                .permissions()
+                .iter()
+                .map(|permission| format!("city.{permission:?}").to_lowercase())
+                .collect::<Vec<_>>();
+            capabilities.extend(permissions.iter().cloned());
+            city_roles.push(AuthSessionCityRole {
+                city_id: membership.city_id.0.clone(),
+                role: format!("{:?}", membership.role).to_lowercase(),
+                permissions,
+            });
+        }
+        city_roles.sort_by(|left, right| left.city_id.cmp(&right.city_id));
+
+        Ok(AuthSessionResponse {
+            authenticated: true,
+            resident_id: resident_id.0.clone(),
+            session: AuthSessionView {
+                session_id: session.session_id,
+                resident_id: resident_id.0,
+                issued_at_ms: session.issued_at_ms,
+                expires_at_ms: session.expires_at_ms,
+            },
+            roles: roles.into_iter().collect(),
+            capabilities: capabilities.into_iter().collect(),
+            city_roles,
+        })
     }
 
     pub(crate) fn derive_resident_id_from_email(&self, email: &str) -> IdentityId {
@@ -365,6 +527,8 @@ impl GatewayRuntime {
 
         self.ensure_verified_resident_guide_conversation(&registration.resident_id)?;
         self.email_otp_challenges[challenge_index].consumed_at_ms = Some(now_ms);
+        let (session_token, session) =
+            self.issue_auth_session(&registration.resident_id, &challenge.challenge_id, now_ms);
         self.persist_auth_state()?;
 
         Ok(VerifyEmailOtpResponse {
@@ -375,6 +539,9 @@ impl GatewayRuntime {
             created_at_ms: registration.created_at_ms,
             verified_at_ms: registration.verified_at_ms,
             last_login_at_ms: registration.last_login_at_ms,
+            token_type: "Bearer".into(),
+            session_token,
+            session,
         })
     }
 }

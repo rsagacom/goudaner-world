@@ -130,6 +130,8 @@ pub(crate) fn launch_conversation(mode: LaunchSurface) -> Conversation {
                             can_trade_goods: false,
                         },
                     ],
+                    image_layer: None,
+                    hotspot_layer: None,
                     landmarks: vec![
                         SceneLandmark {
                             slot_id: "desk".into(),

@@ -1302,7 +1302,8 @@ function createUserAuthPanel(document) {
 }
 
 function createConversationStage(document) {
-  return createPageNode(document, "div", { className: "conversation-stage" }, [
+  return createPageNode(document, "div", { className: "conversation-stage user-stage" }, [
+    createPageNode(document, "div", { className: "scene-hotspots creative-hotspots" }),
     createPageNode(document, "div", { className: "conversation-stage-copy" }, [
       createPageNode(document, "div", { className: "panel-kicker", textContent: "聊天场景" }),
       createPageNode(document, "div", { id: "room-stage-title", className: "conversation-stage-title", textContent: "当前会话" }),
@@ -1487,6 +1488,60 @@ async function loadShellApp(shellPage, options = {}) {
     return message;
   }
 
+  function findGatewayMessage(roomId, messageId) {
+    if (!shellStateFixture || !roomId || !messageId) return null;
+    const conversations = shellStateFixture?.conversation_shell?.conversations;
+    const conversation = Array.isArray(conversations)
+      ? conversations.find((item) => item?.conversation_id === roomId)
+      : null;
+    const conversationMessage = Array.isArray(conversation?.messages)
+      ? conversation.messages.find((item) => item?.message_id === messageId || item?.id === messageId)
+      : null;
+    const rooms = shellStateFixture?.rooms;
+    const room = Array.isArray(rooms) ? rooms.find((item) => item?.id === roomId) : null;
+    const roomMessage = Array.isArray(room?.messages)
+      ? room.messages.find((item) => item?.message_id === messageId || item?.id === messageId)
+      : null;
+    return { conversationMessage, roomMessage };
+  }
+
+  function editGatewayMessage(payload = {}) {
+    const roomId = typeof payload.room_id === "string" ? payload.room_id : "";
+    const messageId = typeof payload.message_id === "string" ? payload.message_id : "";
+    const actor = typeof payload.actor === "string" ? payload.actor : "";
+    const text = typeof payload.text === "string" ? payload.text.trim() : "";
+    const found = findGatewayMessage(roomId, messageId);
+    const targets = [found?.conversationMessage, found?.roomMessage].filter(Boolean);
+    if (!targets.length || !actor || !text) return null;
+    const timestampMs = Date.now();
+    for (const message of targets) {
+      message.text = text;
+      message.is_edited = true;
+      message.edited_by = actor;
+      message.edited_at_ms = timestampMs;
+    }
+    shellStateFixture.state_version = `shell:v1:${timestampMs}`;
+    return { messageId, timestampMs, text, actor };
+  }
+
+  function recallGatewayMessage(payload = {}) {
+    const roomId = typeof payload.room_id === "string" ? payload.room_id : "";
+    const messageId = typeof payload.message_id === "string" ? payload.message_id : "";
+    const actor = typeof payload.actor === "string" ? payload.actor : "";
+    const found = findGatewayMessage(roomId, messageId);
+    const targets = [found?.conversationMessage, found?.roomMessage].filter(Boolean);
+    if (!targets.length || !actor) return null;
+    const timestampMs = Date.now();
+    for (const message of targets) {
+      message.text = "消息已撤回";
+      message.is_recalled = true;
+      message.recalled_by = actor;
+      message.recalled_at_ms = timestampMs;
+    }
+    shellStateFixture.state_version = `shell:v1:${timestampMs}`;
+    return { messageId, timestampMs, actor };
+  }
+
   function openGatewayDirectConversation(payload = {}) {
     if (!shellStateFixture) return null;
     const requester = typeof payload.requester_id === "string" ? payload.requester_id.trim() : "";
@@ -1636,6 +1691,55 @@ async function loadShellApp(shellPage, options = {}) {
           delivered_at_ms: message?.timestamp_ms || Date.now(),
         });
       }
+      if (url === `${gatewayBaseUrl}/v1/shell/message/edit`) {
+        await readGatewayShellState();
+        let payload = {};
+        try {
+          payload = typeof init?.body === "string" ? JSON.parse(init.body) : {};
+        } catch {
+          payload = {};
+        }
+        const edited = editGatewayMessage(payload);
+        if (!edited) {
+          return responseFromJson(
+            { Error: { message: "模拟编辑失败" } },
+            { status: 400 },
+          );
+        }
+        return responseFromJson({
+          ok: true,
+          conversation_id: payload.room_id,
+          message_id: edited.messageId,
+          edit_status: "edited",
+          edited_at_ms: edited.timestampMs,
+          edited_by: edited.actor,
+          text: edited.text,
+        });
+      }
+      if (url === `${gatewayBaseUrl}/v1/shell/message/recall`) {
+        await readGatewayShellState();
+        let payload = {};
+        try {
+          payload = typeof init?.body === "string" ? JSON.parse(init.body) : {};
+        } catch {
+          payload = {};
+        }
+        const recalled = recallGatewayMessage(payload);
+        if (!recalled) {
+          return responseFromJson(
+            { Error: { message: "模拟撤回失败" } },
+            { status: 400 },
+          );
+        }
+        return responseFromJson({
+          ok: true,
+          conversation_id: payload.room_id,
+          message_id: recalled.messageId,
+          recall_status: "recalled",
+          recalled_at_ms: recalled.timestampMs,
+          recalled_by: recalled.actor,
+        });
+      }
       if (url === `${gatewayBaseUrl}/v1/direct/open`) {
         await readGatewayShellState();
         let payload = {};
@@ -1759,8 +1863,29 @@ async function loadShellApp(shellPage, options = {}) {
   };
 
   const appPath = fileURLToPath(new URL("../app.js", import.meta.url));
+  const shellDomHelpersUrl = new URL("../shell-dom-helpers.js", import.meta.url).href;
   const composerStateUrl = new URL("../composer-state.js", import.meta.url).href;
+  const shellErrorsUrl = new URL("../shell-errors.js", import.meta.url).href;
+  const shellGatewayUrl = new URL("../shell-gateway.js", import.meta.url).href;
+  const shellLabelsUrl = new URL("../shell-labels.js", import.meta.url).href;
+  const shellMessageStateUrl = new URL("../shell-message-state.js", import.meta.url).href;
+  const shellMessageRenderUrl = new URL("../shell-message-render.js", import.meta.url).href;
+  const shellPayloadUrl = new URL("../shell-payload.js", import.meta.url).href;
+  const shellQuickActionsUrl = new URL("../shell-quick-actions.js", import.meta.url).href;
+  const shellQuickActionLabelsUrl = new URL("../shell-quick-action-labels.js", import.meta.url).href;
+  const shellQuickActionPreviewUrl = new URL("../shell-quick-action-preview.js", import.meta.url).href;
+  const shellQuickActionTemplatesUrl = new URL("../shell-quick-action-templates.js", import.meta.url).href;
+  const shellStorageKeysUrl = new URL("../shell-storage-keys.js", import.meta.url).href;
+  const shellRoomProfilesUrl = new URL("../shell-room-profiles.js", import.meta.url).href;
+  const shellSceneHotspotsUrl = new URL("../shell-scene-hotspots.js", import.meta.url).href;
+  const shellSceneRuntimeUrl = new URL("../shell-scene-runtime.js", import.meta.url).href;
+  const shellSharedUrl = new URL("../shell-shared.js", import.meta.url).href;
   const pretextStageUrl = new URL("../pretext-stage.js", import.meta.url).href;
+  const shellAuthUrl = new URL("../shell-auth.js", import.meta.url).href;
+  const shellRoomRailUrl = new URL("../shell-room-rail.js", import.meta.url).href;
+  const shellRoomRenderUrl = new URL("../shell-room-render.js", import.meta.url).href;
+  const shellComposerUrl = new URL("../shell-composer.js", import.meta.url).href;
+  const shellStateNormalizeUrl = new URL("../shell-state-normalize.js", import.meta.url).href;
   const appSource = await fs.readFile(appPath, "utf8");
   const transformedSource = [
     "const window = globalThis.window;",
@@ -1781,6 +1906,404 @@ async function loadShellApp(shellPage, options = {}) {
         `import { computeComposerAvailability } from "${composerStateUrl}";`,
       )
       .replace(
+        'import { composerStatusState } from "./shell-composer.js";',
+        `import { composerStatusState } from "${shellComposerUrl}";`,
+      )
+      .replace(
+        `import {
+  createChatDetailCardMetaRow,
+  createDetailRow,
+  createDetailSection,
+  createLine,
+  createMetaChip,
+  createOverviewMetric,
+  createPill,
+  createStageChip,
+  setDatasetFlag,
+  setInlineStyle,
+} from "./shell-dom-helpers.js";`,
+        `import {
+  createChatDetailCardMetaRow,
+  createDetailRow,
+  createDetailSection,
+  createLine,
+  createMetaChip,
+  createOverviewMetric,
+  createPill,
+  createStageChip,
+  setDatasetFlag,
+  setInlineStyle,
+} from "${shellDomHelpersUrl}";`,
+      )
+      .replace(
+        `import {
+  gatewayErrorMessage,
+  localizedRuntimeError,
+} from "./shell-errors.js";`,
+        `import {
+  gatewayErrorMessage,
+  localizedRuntimeError,
+} from "${shellErrorsUrl}";`,
+      )
+      .replace(
+        `import {
+  gatewayJsonHeaders,
+  gatewayQueryParam,
+  gatewayShellEventsUrl as buildGatewayShellEventsUrl,
+  gatewayShellStateUrl as buildGatewayShellStateUrl,
+  resolveGatewayUrlCandidate,
+} from "./shell-gateway.js";`,
+        `import {
+  gatewayJsonHeaders,
+  gatewayQueryParam,
+  gatewayShellEventsUrl as buildGatewayShellEventsUrl,
+  gatewayShellStateUrl as buildGatewayShellStateUrl,
+  resolveGatewayUrlCandidate,
+} from "${shellGatewayUrl}";`,
+      )
+      .replace(
+        `import {
+  displayCityDescription,
+  displayCityTitle,
+  displayWorldTitle,
+  translateAdvisoryAction,
+  translateFederationPolicy,
+  translateMembershipState,
+  translatePortability,
+  translateProviderHealth,
+  translateProviderMode,
+  translateReportStatus,
+  translateRole,
+  translateRoomKind,
+  translateRoomKindForShellPage,
+  translateSeverity,
+  translateSourceKind,
+  translateSubjectKind,
+  translateTargetKind,
+  translateTrustState,
+} from "./shell-labels.js";`,
+        `import {
+  displayCityDescription,
+  displayCityTitle,
+  displayWorldTitle,
+  translateAdvisoryAction,
+  translateFederationPolicy,
+  translateMembershipState,
+  translatePortability,
+  translateProviderHealth,
+  translateProviderMode,
+  translateReportStatus,
+  translateRole,
+  translateRoomKind,
+  translateRoomKindForShellPage,
+  translateSeverity,
+  translateSourceKind,
+  translateSubjectKind,
+  translateTargetKind,
+  translateTrustState,
+} from "${shellLabelsUrl}";`,
+      )
+      .replace(
+        `import {
+  getAuthSession,
+  getSessionToken,
+  initAuth,
+  loadAuthDraft as loadAuthDraftMod,
+  persistAuthDraft as persistAuthDraftMod,
+  residentGatewayLoginRequired as _residentGatewayLoginRequired,
+  setAuthStatus as setAuthStatusMod,
+  updateAuthFormState as updateAuthFormStateMod,
+  updateResidentLoginSurface as applyResidentLoginSurface,
+  handleGatewayAuthFailure as handleGatewayAuthFailureMod,
+  requestEmailOtp as requestEmailOtpMod,
+  verifyEmailOtp as verifyEmailOtpMod,
+} from "./shell-auth.js";`,
+        `import {
+  getAuthSession,
+  getSessionToken,
+  initAuth,
+  loadAuthDraft as loadAuthDraftMod,
+  persistAuthDraft as persistAuthDraftMod,
+  residentGatewayLoginRequired as _residentGatewayLoginRequired,
+  setAuthStatus as setAuthStatusMod,
+  updateAuthFormState as updateAuthFormStateMod,
+  updateResidentLoginSurface as applyResidentLoginSurface,
+  handleGatewayAuthFailure as handleGatewayAuthFailureMod,
+  requestEmailOtp as requestEmailOtpMod,
+  verifyEmailOtp as verifyEmailOtpMod,
+} from "${shellAuthUrl}";`,
+      )
+      .replace(
+        `import {
+  visiblePendingEchoesForRoomData,
+} from "./shell-message-state.js";`,
+        `import {
+  visiblePendingEchoesForRoomData,
+} from "${shellMessageStateUrl}";`,
+      )
+      .replace(
+        `import {
+  escapeHtml,
+  formatDateTime,
+  isSystemSender,
+  messageAvatarTone,
+  messageRoleLabel,
+  messageStableId,
+  messageThreadKind,
+} from "./shell-message-render.js";`,
+        `import {
+  escapeHtml,
+  formatDateTime,
+  isSystemSender,
+  messageAvatarTone,
+  messageRoleLabel,
+  messageStableId,
+  messageThreadKind,
+} from "${shellMessageRenderUrl}";`,
+      )
+      .replace(
+        `import {
+  quickActionAdvanceLabel,
+  quickActionContract,
+  quickActionContractStateTemplate,
+  quickActionTemplate,
+  quickActionWorkflowTemplate,
+  resetRoomQuickActions,
+  roomQuickAction,
+  setRoomQuickAction,
+  setStateGetter,
+} from "./shell-quick-actions.js";`,
+        `import {
+  quickActionAdvanceLabel,
+  quickActionContract,
+  quickActionContractStateTemplate,
+  quickActionTemplate,
+  quickActionWorkflowTemplate,
+  resetRoomQuickActions,
+  roomQuickAction,
+  setRoomQuickAction,
+  setStateGetter,
+} from "${shellQuickActionsUrl}";`,
+      )
+      .replace(
+        `import {
+  hasAnyShellPayload,
+  hasConversationShellPayload,
+  humanMembership,
+  joinOrFallback,
+  normalizeShellMessages,
+} from "./shell-payload.js";`,
+        `import {
+  hasAnyShellPayload,
+  hasConversationShellPayload,
+  humanMembership,
+  joinOrFallback,
+  normalizeShellMessages,
+} from "${shellPayloadUrl}";`,
+      )
+      .replace(
+        `import {
+  contractConversationMap,
+  mergeRoomWithContract,
+  synthesizeRoomsFromContracts,
+} from "./shell-state-normalize.js";`,
+        `import {
+  contractConversationMap,
+  mergeRoomWithContract,
+  synthesizeRoomsFromContracts,
+} from "${shellStateNormalizeUrl}";`,
+      )
+      .replace(
+        `import {
+  quickActionDraftStatusCopy,
+  quickActionIntensity,
+  quickActionOverviewCtaLabel,
+  quickActionOverviewSummary,
+  quickActionStage,
+  quickActionStateStages,
+  quickActionStatusCopy,
+  quickActionTone,
+} from "./shell-quick-action-labels.js";`,
+        `import {
+  quickActionDraftStatusCopy,
+  quickActionIntensity,
+  quickActionOverviewCtaLabel,
+  quickActionOverviewSummary,
+  quickActionStage,
+  quickActionStateStages,
+  quickActionStatusCopy,
+  quickActionTone,
+} from "${shellQuickActionLabelsUrl}";`,
+      )
+      .replace(
+        `import {
+  QUICK_ACTION_BLUEPRINTS,
+  QUICK_ACTION_INLINE_FIELD_PRIORITY,
+  QUICK_ACTION_INLINE_STATE_FIELD_PRIORITY,
+  quickActionWorkflowTemplate as _quickActionWorkflowTemplate,
+} from "./shell-quick-action-templates.js";`,
+        `import {
+  QUICK_ACTION_BLUEPRINTS,
+  QUICK_ACTION_INLINE_FIELD_PRIORITY,
+  QUICK_ACTION_INLINE_STATE_FIELD_PRIORITY,
+  quickActionWorkflowTemplate as _quickActionWorkflowTemplate,
+} from "${shellQuickActionTemplatesUrl}";`,
+      )
+      .replace(
+        `import {
+  normalizeQuickActionFieldLabel,
+  normalizeQuickActionStructured,
+  parseStructuredQuickActionMessage,
+  quickActionInlinePreviewActionHint,
+  quickActionInlinePreviewActionLabels,
+  quickActionInlinePreviewActionOrder,
+  quickActionInlinePreviewFieldSets,
+  quickActionInlinePreviewFields,
+  quickActionPreviewFieldViewLabel,
+  quickActionPreviewHistoryDescription,
+  quickActionPreviewHistoryLabel,
+  quickActionPreviewHistorySummary,
+  quickActionPreviewPrimaryField,
+  quickActionPreviewPrimaryFieldText,
+  quickActionPreviewRoundLabel,
+  quickActionPreviewStructuredViews,
+  quickActionWorkflowStructured,
+} from "./shell-quick-action-preview.js";`,
+        `import {
+  normalizeQuickActionFieldLabel,
+  normalizeQuickActionStructured,
+  parseStructuredQuickActionMessage,
+  quickActionInlinePreviewActionHint,
+  quickActionInlinePreviewActionLabels,
+  quickActionInlinePreviewActionOrder,
+  quickActionInlinePreviewFieldSets,
+  quickActionInlinePreviewFields,
+  quickActionPreviewFieldViewLabel,
+  quickActionPreviewHistoryDescription,
+  quickActionPreviewHistoryLabel,
+  quickActionPreviewHistorySummary,
+  quickActionPreviewPrimaryField,
+  quickActionPreviewPrimaryFieldText,
+  quickActionPreviewRoundLabel,
+  quickActionPreviewStructuredViews,
+  quickActionWorkflowStructured,
+} from "${shellQuickActionPreviewUrl}";`,
+      )
+      .replace(
+        `import {
+  composerHeroChipsData,
+  composerHeroKicker,
+  composerHeroNote,
+  composerHeroTitle,
+  composerMetaBaseStatus,
+  composerMetaQuickHint,
+  roomLastActivity as _roomLastActivity,
+  roomPreview as _roomPreview,
+} from "./shell-room-render.js";`,
+        `import {
+  composerHeroChipsData,
+  composerHeroKicker,
+  composerHeroNote,
+  composerHeroTitle,
+  composerMetaBaseStatus,
+  composerMetaQuickHint,
+  roomLastActivity as _roomLastActivity,
+  roomPreview as _roomPreview,
+} from "${shellRoomRenderUrl}";`,
+      )
+      .replace(
+        `import {
+  workspaceStorageKey as _workspaceStorageKey,
+  chatPaneStorageKey as _chatPaneStorageKey,
+  roomReadMarkersStorageKey as _roomReadMarkersStorageKey,
+  roomDraftsStorageKey as _roomDraftsStorageKey,
+  roomQuickStatesStorageKey as _roomQuickStatesStorageKey,
+  roomQuickSnapshotsStorageKey as _roomQuickSnapshotsStorageKey,
+} from "./shell-storage-keys.js";`,
+        `import {
+  workspaceStorageKey as _workspaceStorageKey,
+  chatPaneStorageKey as _chatPaneStorageKey,
+  roomReadMarkersStorageKey as _roomReadMarkersStorageKey,
+  roomDraftsStorageKey as _roomDraftsStorageKey,
+  roomQuickStatesStorageKey as _roomQuickStatesStorageKey,
+  roomQuickSnapshotsStorageKey as _roomQuickSnapshotsStorageKey,
+} from "${shellStorageKeysUrl}";`,
+      )
+      .replace(
+        `import {
+  initSceneRuntime,
+} from "./shell-scene-runtime.js";`,
+        `import {
+  initSceneRuntime,
+} from "${shellSceneRuntimeUrl}";`,
+      )
+      .replace(
+        `import {
+  caretakerNotificationCount,
+  caretakerPendingCount,
+  caretakerProfile,
+  caretakerStatusLine,
+  detailCardProfile,
+  inlineActionProfile,
+  portraitProjection,
+  stageProjection,
+  workflowProfile,
+} from "./shell-room-profiles.js";`,
+        `import {
+  caretakerNotificationCount,
+  caretakerPendingCount,
+  caretakerProfile,
+  caretakerStatusLine,
+  detailCardProfile,
+  inlineActionProfile,
+  portraitProjection,
+  stageProjection,
+  workflowProfile,
+} from "${shellRoomProfilesUrl}";`,
+      )
+      .replace(
+        `import {
+  applyLocalTimeOfDayState,
+  availableWorkspacesForShellMode,
+  currentShellPage,
+  defaultIdentityForShellMode,
+  defaultWorkspaceForShellMode,
+  normalizeProviderConnectionState,
+  parseStoredObject,
+  providerIndicatesGatewayOffline,
+  resolveShellMode,
+  safeLocalStorageGet,
+  safeLocalStorageSet,
+  scopedShellStorageKey,
+  setNodeText,
+  shellModeConfig,
+  translateDeliveryMode,
+  translateProviderConnectionState,
+  translateWorkspace,
+  translateShellMode,
+} from "./shell-shared.js";`,
+        `import {
+  applyLocalTimeOfDayState,
+  availableWorkspacesForShellMode,
+  currentShellPage,
+  defaultIdentityForShellMode,
+  defaultWorkspaceForShellMode,
+  normalizeProviderConnectionState,
+  parseStoredObject,
+  providerIndicatesGatewayOffline,
+  resolveShellMode,
+  safeLocalStorageGet,
+  safeLocalStorageSet,
+  scopedShellStorageKey,
+  setNodeText,
+  shellModeConfig,
+  translateDeliveryMode,
+  translateProviderConnectionState,
+  translateWorkspace,
+  translateShellMode,
+} from "${shellSharedUrl}";`,
+      )
+      .replace(
         `import {
   buildRoomVisualModel,
   renderPortraitCanvas,
@@ -1791,6 +2314,48 @@ async function loadShellApp(shellPage, options = {}) {
   renderPortraitCanvas,
   renderStageCanvas,
 } from "${pretextStageUrl}";`,
+      )
+      .replace(
+        `import {
+  badgeToken as _badgeToken,
+  createRoomUnreadBadgeNode,
+  defaultActiveRoomId as _defaultActiveRoomId,
+  filteredRooms as _filteredRooms,
+  initRail,
+  latestRoomMessageLike as _latestRoomMessageLike,
+  roomActivityTime as _roomActivityTime,
+  roomAvatarSpec,
+  roomButtonClassSpec,
+  roomEmptyStateSpec,
+  roomStatsSpec,
+  roomToolbarNoteSpec,
+  roomTitleStackSpec,
+  roomTopMetaSpec,
+  roomDisplayPeer as _roomDisplayPeer,
+  roomGroupBlueprints as _roomGroupBlueprints,
+  roomKind as _roomKind,
+  roomThreadHeadline as _roomThreadHeadline,
+} from "./shell-room-rail.js";`,
+        `import {
+  badgeToken as _badgeToken,
+  createRoomUnreadBadgeNode,
+  defaultActiveRoomId as _defaultActiveRoomId,
+  filteredRooms as _filteredRooms,
+  initRail,
+  latestRoomMessageLike as _latestRoomMessageLike,
+  roomActivityTime as _roomActivityTime,
+  roomAvatarSpec,
+  roomButtonClassSpec,
+  roomEmptyStateSpec,
+  roomStatsSpec,
+  roomToolbarNoteSpec,
+  roomTitleStackSpec,
+  roomTopMetaSpec,
+  roomDisplayPeer as _roomDisplayPeer,
+  roomGroupBlueprints as _roomGroupBlueprints,
+  roomKind as _roomKind,
+  roomThreadHeadline as _roomThreadHeadline,
+} from "${shellRoomRailUrl}";`,
       ),
   ].join("\n");
 

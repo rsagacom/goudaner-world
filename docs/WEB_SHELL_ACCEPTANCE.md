@@ -10,6 +10,7 @@
 - `apps/lobster-web-shell/world-square.html`：世界广场 / 只读公共入口。
 - `apps/lobster-web-shell/user.html`：兼容跳转入口，保留 query 参数后重定向到 `creative.html`；不再独立承载旧住宅 UI。
 - `apps/lobster-web-shell/admin.html`：城主治理兜底页，当前只做基础可用和移动端兜底，不作为视觉主线。
+- `apps/lobster-web-shell/admin-ds.html`：DeepSeek V4 Pro 后台视觉方案，作为后续正式后台样式基线；保留为新增页面，不反向改动既有入口。
 
 ## 准备方式
 
@@ -23,13 +24,13 @@
 最小脚本化 smoke：
 
 ```bash
-cd .
+cd /Volumes/AJW-Data/Projects/lobster-chat
 ./scripts/smoke-web-shell.sh
 ```
 
 这条脚本当前覆盖：
 
-- `index.html` / `creative.html` / `admin.html` / `unified.html` / `world-square.html` 的静态入口与栏目结构
+- `index.html` / `creative.html` / `admin.html` / `admin-ds.html` / `unified.html` / `world-square.html` 的静态入口与栏目结构
 - `creative.html` 的 fake-DOM 启动、默认会话选中、切换会话后输入区刷新
 - `creative.html` 的 gateway 居民态请求、访客发送禁用、OTP 登录后刷新
 - `user.html` 的兼容跳转行为（保留 query 参数重定向到 `creative.html`）
@@ -39,11 +40,11 @@ cd .
 
 ```bash
 cargo run -p lobster-waku-gateway -- --host 127.0.0.1 --port 8787
-cd apps/lobster-web-shell
+cd /Volumes/AJW-Data/Projects/lobster-chat/apps/lobster-web-shell
 python3 -m http.server 8080
 ```
 
-If you are using the current local preview, the same pages are also available at `http://127.0.0.1:18080/`, `http://127.0.0.1:18080/creative.html`, `http://127.0.0.1:18080/user.html`, `http://127.0.0.1:18080/admin.html`, `http://127.0.0.1:18080/unified.html`, and `http://127.0.0.1:18080/world-square.html`.
+If you are using the current local preview, the same pages are also available at `http://127.0.0.1:18080/`, `http://127.0.0.1:18080/creative.html`, `http://127.0.0.1:18080/user.html`, `http://127.0.0.1:18080/admin.html`, `http://127.0.0.1:18080/admin-ds.html`, `http://127.0.0.1:18080/unified.html`, and `http://127.0.0.1:18080/world-square.html`.
 
 ## 第一眼检查
 
@@ -86,7 +87,7 @@ If you are using the current local preview, the same pages are also available at
 - 如果 URL 带 `?gateway=http://127.0.0.1:8787`，页面可以只读拉取 `GET /v1/world-square` 填充摘要卡；没有 gateway 时保留本地 fallback。
 - 页面应展示三类轻量摘要：`公告`、`公共讨论`、`跨城发现`。如果功能暂不可用，应显示 `只读预览` / disabled 状态，不使用空链接或无效按钮。
 - 三类轻量摘要默认应收起到小的 `广场信息` 入口；用户主动展开后才显示，避免说明卡长期遮挡像素场景。
-- 背景图仍可使用 `assets/pixel/concepts/world-square-concept-20260427.png` 和压缩 AVIF 版本作为视觉底图，但文字和交互必须由网页层控制。
+- 背景图运行时使用 `assets/pixel/concepts/world-square-concept-20260427-256.png` 或压缩 AVIF 版本；原始概念 PNG 只保存在外盘归档区，不应重新放回 web runtime。
 - 世界广场不能混进 `unified.html`；`unified.html` 仍是地铁候车站式世界入口，负责线路导航和进入世界广场。
 
 ## 交互验收
@@ -162,7 +163,7 @@ If you are using the current local preview, the same pages are also available at
 - Gateway 联通和互联烟测继续参考 [docs/DEPLOYMENT_SMOKE_TEST.md](docs/DEPLOYMENT_SMOKE_TEST.md)。
 - `lobster-tui` 是终端客户端，不是浏览器页面；当前 H5 投影只覆盖网页入口。
 - 视觉与产品基线继续参考 [docs/VISUAL_REFERENCE_STACK.md](docs/VISUAL_REFERENCE_STACK.md)。
-- CI 现在会直接跑 [scripts/smoke-web-shell.sh](scripts/smoke-web-shell.sh)；这份文档仍然保留给人工视觉验收。
+- CI 现在会直接跑 [scripts/smoke-web-shell.sh](../scripts/smoke-web-shell.sh) 和 `apps/lobster-web-shell` 的 Node 测试；这份文档仍然保留给人工视觉验收。
 
-- 居民端优先参考聚落内视角。
-- 世界共建页和城主端优先参考城市外视角。
+- 居民端优先参考 `02.jpg` 的聚落内视角。
+- 世界共建页和城主端优先参考 `01.jpg` 的城市外视角。

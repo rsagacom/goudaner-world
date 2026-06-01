@@ -78,9 +78,11 @@ body[data-shell-variant="creative-terminal"] .creative-hud {
 
 body[data-shell-page="hub"][data-shell-variant="public-square"] .public-square-layout,
 body[data-shell-variant="creative-terminal"] .creative-layout {
+  height: 100%;
   min-height: 0;
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-columns: var(--im-scene-rail-width, 220px) minmax(0, 1fr);
+  align-items: stretch;
   gap: 10px;
 }
 
@@ -138,6 +140,7 @@ body[data-shell-variant="creative-terminal"] .rail-list button.is-active {
 body[data-shell-page="hub"][data-shell-variant="public-square"] .public-square-stage,
 body[data-shell-variant="creative-terminal"] .creative-stage {
   position: relative;
+  height: 100%;
   min-height: calc(100vh - 86px);
   overflow: hidden;
   border: 3px solid #27190f;
@@ -152,10 +155,22 @@ body[data-shell-page="hub"][data-shell-variant="public-square"] .public-square-s
     #21150c;
 }
 
+body[data-time-of-day="day"][data-shell-page="hub"][data-shell-variant="public-square"] .public-square-stage {
+  background:
+    url("assets/pixel/composed/hub-main-city-scene-v1-day-256.png") center / cover no-repeat,
+    #c7b88c;
+}
+
 body[data-shell-variant="creative-terminal"] .creative-stage {
   background:
-    url("assets/pixel/composed/creative-room-scene-v2-256.png") center / contain no-repeat,
+    var(--creative-scene-image, url("assets/pixel/composed/creative-room-scene-v2-256.png")) center / contain no-repeat,
     #1b110a;
+}
+
+body[data-time-of-day="day"][data-shell-variant="creative-terminal"] .creative-stage {
+  background:
+    var(--creative-scene-image, url("assets/pixel/composed/creative-room-scene-v2-day-256.png")) center / contain no-repeat,
+    #c9b58c;
 }
 
 body[data-shell-page="hub"][data-shell-variant="public-square"] .public-square-stage::before,
@@ -504,7 +519,13 @@ body[data-shell-variant="creative-terminal"] .creative-channel-pill {
   border: 0;
 }
 
-body[data-shell-page="hub"][data-shell-variant="public-square"] .public-square-composer textarea,
+body[data-shell-page="hub"][data-shell-variant="public-square"] .public-square-composer textarea {
+  min-height: 30px;
+  padding: 4px 0;
+  color: #f3ead6;
+  background: transparent;
+}
+
 body[data-shell-variant="creative-terminal"] .creative-composer textarea {
   min-height: 30px;
   padding: 4px 0;
@@ -529,6 +550,7 @@ body[data-shell-variant="creative-terminal"] .creative-composer #composer-send {
   body[data-shell-page="hub"][data-shell-variant="public-square"] .city-hub-shell,
   body[data-shell-variant="creative-terminal"] .creative-shell {
     padding: 8px;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
     gap: 8px;
   }
 
@@ -648,8 +670,8 @@ body[data-shell-variant="creative-terminal"] .creative-composer #composer-send {
 
 /* Creative v2: generated full-scene background first, minimal game HUD second. */
 body[data-shell-variant="creative-terminal"] .creative-layout {
-  grid-template-columns: 96px minmax(0, 1fr);
-  gap: 8px;
+  grid-template-columns: var(--im-scene-rail-width, 220px) minmax(0, 1fr);
+  gap: 10px;
 }
 
 body[data-shell-variant="creative-terminal"] .creative-rail {
@@ -663,7 +685,7 @@ body[data-shell-variant="creative-terminal"] .creative-rail::after {
 body[data-shell-variant="creative-terminal"] .creative-stage {
   aspect-ratio: var(--creative-scene-aspect);
   background:
-    url("assets/pixel/composed/creative-room-scene-v2-256.png") center / contain no-repeat,
+    var(--creative-scene-image, url("assets/pixel/composed/creative-room-scene-v2-256.png")) center / contain no-repeat,
     #1b110a;
 }
 
@@ -738,9 +760,13 @@ body[data-shell-variant="creative-terminal"] .scene-hotspot[aria-expanded="true"
 body[data-shell-page="hub"][data-shell-variant="public-square"] .scene-hotspot:hover span,
 body[data-shell-page="hub"][data-shell-variant="public-square"] .scene-hotspot:focus-visible span,
 body[data-shell-page="hub"][data-shell-variant="public-square"] .scene-hotspot[aria-expanded="true"] span,
+body[data-shell-page="hub"][data-shell-variant="public-square"] .scene-hotspot.is-near-pointer span,
+body.scene-hotspot-labels-visible[data-shell-page="hub"][data-shell-variant="public-square"] .scene-hotspot span,
 body[data-shell-variant="creative-terminal"] .scene-hotspot:hover span,
 body[data-shell-variant="creative-terminal"] .scene-hotspot:focus-visible span,
-body[data-shell-variant="creative-terminal"] .scene-hotspot[aria-expanded="true"] span {
+body[data-shell-variant="creative-terminal"] .scene-hotspot[aria-expanded="true"] span,
+body[data-shell-variant="creative-terminal"] .scene-hotspot.is-near-pointer span,
+body.scene-hotspot-labels-visible[data-shell-variant="creative-terminal"] .scene-hotspot span {
   opacity: 1;
 }
 
@@ -1281,35 +1307,6 @@ body[data-shell-variant="creative-terminal"] .creative-chat-frame {
   z-index: var(--scene-z-chat);
 }
 
-body.scene-clear-mode[data-shell-page="hub"][data-shell-variant="public-square"] .public-square-chat,
-body.scene-clear-mode[data-shell-variant="creative-terminal"] .creative-chat-frame {
-  inset: auto;
-  width: 0;
-  height: 0;
-  padding: 0;
-  overflow: hidden;
-  opacity: 0;
-  pointer-events: none;
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-}
-
-body.scene-clear-mode[data-shell-page="hub"][data-shell-variant="public-square"] .public-square-chat::before,
-body.scene-clear-mode[data-shell-variant="creative-terminal"] .creative-chat-frame::before {
-  content: none;
-}
-
-@media (max-width: 820px) {
-  body.scene-clear-mode[data-shell-page="hub"][data-shell-variant="public-square"] .public-square-chat,
-  body.scene-clear-mode[data-shell-variant="creative-terminal"] .creative-chat-frame {
-    right: 12px;
-    bottom: 12px;
-    width: 112px;
-    height: 42px;
-  }
-}
-
 /* Absolute final overrides for the scene-layer contract. Keep these last. */
 body[data-shell-page="hub"][data-shell-variant="public-square"] .public-square-stage {
   background:
@@ -1329,25 +1326,6 @@ body[data-shell-variant="creative-terminal"] .scene-hotspots {
 body[data-shell-page="hub"][data-shell-variant="public-square"] .public-square-chat,
 body[data-shell-variant="creative-terminal"] .creative-chat-frame {
   z-index: var(--scene-z-chat);
-}
-
-body.scene-clear-mode[data-shell-page="hub"][data-shell-variant="public-square"] .public-square-chat,
-body.scene-clear-mode[data-shell-variant="creative-terminal"] .creative-chat-frame {
-  inset: auto !important;
-  width: 0 !important;
-  height: 0 !important;
-  padding: 0 !important;
-  overflow: hidden !important;
-  opacity: 0 !important;
-  pointer-events: none !important;
-  background: transparent !important;
-  border: 0 !important;
-  box-shadow: none !important;
-}
-
-body.scene-clear-mode[data-shell-page="hub"][data-shell-variant="public-square"] .public-square-chat::before,
-body.scene-clear-mode[data-shell-variant="creative-terminal"] .creative-chat-frame::before {
-  content: none !important;
 }
 
 /* Final layer contract: text layer is topmost and toggles off/on by clicking empty scene space. */
@@ -1371,25 +1349,6 @@ body.scene-clear-mode[data-shell-variant="creative-terminal"] .creative-stage-to
 body.scene-clear-mode[data-shell-variant="creative-terminal"] .creative-composer {
   opacity: 0;
   pointer-events: none;
-}
-
-body.scene-clear-mode[data-shell-page="hub"][data-shell-variant="public-square"] .public-square-chat,
-body.scene-clear-mode[data-shell-variant="creative-terminal"] .creative-chat-frame {
-  inset: auto;
-  width: 0;
-  height: 0;
-  padding: 0;
-  overflow: hidden;
-  opacity: 0;
-  pointer-events: none;
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-}
-
-body.scene-clear-mode[data-shell-page="hub"][data-shell-variant="public-square"] .public-square-chat::before,
-body.scene-clear-mode[data-shell-variant="creative-terminal"] .creative-chat-frame::before {
-  content: none;
 }
 
 body.scene-clear-mode[data-shell-page="hub"][data-shell-variant="public-square"] .public-square-log,
@@ -1573,8 +1532,8 @@ body.scene-clear-mode[data-shell-variant="creative-terminal"] .creative-chat-log
 @media (max-width: 820px) {
   body.scene-clear-mode[data-shell-page="hub"][data-shell-variant="public-square"] .public-square-chat,
   body.scene-clear-mode[data-shell-variant="creative-terminal"] .creative-chat-frame {
-    right: 12px;
-    bottom: 12px;
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
     width: 112px;
     height: 42px;
   }
@@ -1599,25 +1558,6 @@ body[data-shell-variant="creative-terminal"] .scene-hotspots {
 body[data-shell-page="hub"][data-shell-variant="public-square"] .public-square-chat,
 body[data-shell-variant="creative-terminal"] .creative-chat-frame {
   z-index: var(--scene-z-chat);
-}
-
-body.scene-clear-mode[data-shell-page="hub"][data-shell-variant="public-square"] .public-square-chat,
-body.scene-clear-mode[data-shell-variant="creative-terminal"] .creative-chat-frame {
-  inset: auto !important;
-  width: 0 !important;
-  height: 0 !important;
-  padding: 0 !important;
-  overflow: hidden !important;
-  opacity: 0 !important;
-  pointer-events: none !important;
-  background: transparent !important;
-  border: 0 !important;
-  box-shadow: none !important;
-}
-
-body.scene-clear-mode[data-shell-page="hub"][data-shell-variant="public-square"] .public-square-chat::before,
-body.scene-clear-mode[data-shell-variant="creative-terminal"] .creative-chat-frame::before {
-  content: none !important;
 }
 
 body[data-shell-page="hub"][data-shell-variant="public-square"],
@@ -1813,8 +1753,8 @@ body[data-shell-page="hub"][data-shell-variant="public-square"] .public-square-c
   min-height: 36px !important;
   max-height: 118px !important;
   padding-top: 6px !important;
-  color: #14100b !important;
-  caret-color: #14100b !important;
+  color: #f3ead6 !important;
+  caret-color: #f3ead6 !important;
   overflow-y: auto !important;
   align-self: start !important;
   line-height: 1.45 !important;
@@ -1892,11 +1832,24 @@ body[data-shell-page="hub"][data-shell-variant="public-square"] .public-square-c
       #15130f !important;
   }
 
+  body[data-time-of-day="day"][data-shell-page="hub"][data-shell-variant="public-square"] .public-square-stage {
+    background:
+      url("assets/pixel/composed/hub-main-city-scene-v1-mobile-day-256.png") center / cover no-repeat,
+      #c7b88c !important;
+  }
+
   body[data-shell-variant="creative-terminal"] .creative-stage {
     background:
       linear-gradient(180deg, rgba(12, 8, 5, 0.04), rgba(12, 8, 5, 0.1)),
       url("assets/pixel/composed/creative-room-scene-v2-mobile-256.png") center / cover no-repeat,
       #15130f !important;
+  }
+
+  body[data-time-of-day="day"][data-shell-variant="creative-terminal"] .creative-stage {
+    background:
+      linear-gradient(180deg, rgba(255, 231, 178, 0.03), rgba(255, 231, 178, 0.08)),
+      var(--creative-scene-image, url("assets/pixel/composed/creative-room-scene-v2-mobile-day-256.png")) center / cover no-repeat,
+      #c9b58c !important;
   }
 }
 
@@ -2316,6 +2269,24 @@ body[data-shell-variant="creative-terminal"] .message-pending-actions {
   margin-top: 8px;
 }
 
+body[data-shell-page="hub"][data-shell-variant="public-square"] .message-actions,
+body[data-shell-variant="creative-terminal"] .message-actions {
+  gap: 4px;
+  margin-top: 8px;
+}
+
+body[data-shell-page="hub"][data-shell-variant="public-square"] .message-action,
+body[data-shell-variant="creative-terminal"] .message-action {
+  min-height: 26px;
+  padding: 3px 8px;
+  border: 2px solid rgba(255, 213, 128, 0.46);
+  border-radius: 0;
+  color: #fff2c9;
+  background: rgba(43, 28, 17, 0.82);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.28);
+  font: 700 11px/1 var(--creative-font-pixel);
+}
+
 body[data-shell-page="hub"][data-shell-variant="public-square"] .message-pending-retry,
 body[data-shell-variant="creative-terminal"] .message-pending-retry {
   min-height: 28px;
@@ -2568,6 +2539,13 @@ body.scene-intro-seen[data-shell-variant="creative-terminal"] .creative-stage::a
   body[data-shell-variant="creative-terminal"] #timeline.creative-chat-log .message-stack {
     max-width: 76% !important;
   }
+
+  body[data-shell-page="hub"][data-shell-variant="public-square"] .message-pending-retry,
+  body[data-shell-variant="creative-terminal"] .message-pending-retry {
+    min-height: 44px !important;
+    padding: 8px 14px !important;
+    font-size: 14px !important;
+  }
 }
 
 /* Phase 1 IM hardening: keep the composed room image and hotspots in the same
@@ -2579,7 +2557,7 @@ body[data-shell-variant="creative-terminal"] .creative-stage {
   justify-self: stretch;
   align-self: stretch;
   background:
-    url("assets/pixel/composed/creative-room-scene-v2-256.png") center / contain no-repeat,
+    var(--creative-scene-image, url("assets/pixel/composed/creative-room-scene-v2-256.png")) center / contain no-repeat,
     #1b110a !important;
 }
 
@@ -2659,7 +2637,7 @@ body[data-shell-variant="creative-terminal"] #timeline.creative-chat-log .timeli
 
 /* Phase 2 IM rail: keep conversations visible as a compact session list. */
 body[data-shell-variant="creative-terminal"] .creative-layout {
-  grid-template-columns: 220px minmax(0, 1fr) !important;
+  grid-template-columns: var(--im-scene-rail-width, 220px) minmax(0, 1fr) !important;
 }
 
 body[data-shell-variant="creative-terminal"] .creative-rail {
@@ -2677,6 +2655,12 @@ body[data-shell-variant="creative-terminal"] .creative-rail .room-section-list {
   display: flex !important;
   flex-direction: column !important;
   gap: 6px !important;
+}
+
+body[data-shell-variant="creative-terminal"] .creative-room-list {
+  flex: 1 1 auto !important;
+  min-height: 112px !important;
+  overflow: auto !important;
 }
 
 @media (max-width: 820px) {
@@ -2712,13 +2696,158 @@ body[data-shell-variant="creative-terminal"] .creative-rail .room-section-list {
     transform: translateX(0) !important;
   }
 
+  body.rail-drawer-open[data-shell-page="hub"][data-shell-variant="public-square"] .city-hub-shell::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: calc(var(--scene-z-rail-mobile) - 1);
+    background: rgba(10, 6, 4, 0.48);
+    pointer-events: none;
+  }
+
+  body[data-shell-page="hub"][data-shell-variant="public-square"] .public-square-rail {
+    position: fixed;
+    top: 58px;
+    left: 8px;
+    bottom: 8px;
+    width: 186px;
+    z-index: 40;
+    transform: translateX(-108%);
+    transition: transform 160ms ease;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.42);
+  }
+
+  body[data-shell-page="hub"][data-shell-variant="public-square"] .public-square-rail.open {
+    transform: translateX(0);
+  }
+
   body[data-shell-page="hub"][data-shell-variant="public-square"] .public-square-composer,
-  body[data-shell-variant="creative-terminal"] .creative-composer {
+body[data-shell-variant="creative-terminal"] .creative-composer {
     bottom: calc(8px + env(safe-area-inset-bottom));
     padding-bottom: calc(7px + env(safe-area-inset-bottom));
   }
 
   body[data-shell-variant="creative-terminal"] .chat-focus-toggle {
     bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+}
+
+/* 2026-05-18 IM layout hardening:
+   keep the rail and stage frame aligned while the scene art remains contained. */
+body[data-shell-variant="creative-terminal"] .creative-shell {
+  --im-scene-rail-width: 220px;
+}
+
+body[data-shell-variant="creative-terminal"] .creative-layout {
+  grid-template-columns: var(--im-scene-rail-width) minmax(0, 1fr) !important;
+  align-items: stretch !important;
+  min-height: 0 !important;
+}
+
+body[data-shell-variant="creative-terminal"] .creative-stage {
+  min-height: 0 !important;
+  height: 100% !important;
+  aspect-ratio: auto !important;
+}
+
+body[data-shell-variant="creative-terminal"] .scene-hotspots {
+  inset: 0 !important;
+  width: min(100%, calc(100vh * var(--creative-scene-aspect))) !important;
+  height: auto !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+}
+
+body[data-shell-variant="creative-terminal"] .scene-hotspot span {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  transition: opacity 90ms linear, visibility 90ms linear !important;
+}
+
+body[data-shell-variant="creative-terminal"] .scene-hotspot:hover span,
+body[data-shell-variant="creative-terminal"] .scene-hotspot:focus-visible span,
+body[data-shell-variant="creative-terminal"] .scene-hotspot.is-near-pointer span,
+body.scene-hotspot-labels-visible[data-shell-variant="creative-terminal"] .scene-hotspot span {
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+body[data-shell-variant="creative-terminal"] .scene-hotspot[aria-expanded="true"]:not(:hover):not(:focus-visible) span {
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+
+body.scene-hotspot-labels-visible[data-shell-variant="creative-terminal"] .scene-hotspot[aria-expanded="true"]:not(:hover):not(:focus-visible) span {
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+body.scene-clear-mode[data-shell-variant="creative-terminal"] .scene-hotspot span {
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+/* 2026-05-20 realness fix:
+   message bubbles remain clickable, but the transparent chat plane no longer
+   blocks hover/click access to room hotspots behind empty chat space. */
+body[data-shell-variant="creative-terminal"] #timeline.creative-chat-log {
+  pointer-events: none !important;
+}
+
+body[data-shell-variant="creative-terminal"] #timeline.creative-chat-log .message-row,
+body[data-shell-variant="creative-terminal"] #timeline.creative-chat-log .message-stack {
+  pointer-events: none !important;
+}
+
+body[data-shell-variant="creative-terminal"] #timeline.creative-chat-log .message-avatar,
+body[data-shell-variant="creative-terminal"] #timeline.creative-chat-log .message,
+body[data-shell-variant="creative-terminal"] #timeline.creative-chat-log .message button,
+body[data-shell-variant="creative-terminal"] #timeline.creative-chat-log .message a {
+  pointer-events: auto !important;
+}
+
+body[data-shell-variant="creative-terminal"] #timeline.creative-chat-log .timeline-skeleton-row,
+body[data-shell-variant="creative-terminal"] #timeline.creative-chat-log .timeline-skeleton-row * {
+  pointer-events: none !important;
+}
+
+/* Final day-scene overrides sit after legacy scene rules so computed backgrounds
+   actually switch assets instead of being overwritten by older fallbacks. */
+body[data-time-of-day="day"][data-shell-page="hub"][data-shell-variant="public-square"] .public-square-stage {
+  background:
+    url("assets/pixel/composed/hub-main-city-scene-v1-day-256.png") center / cover no-repeat,
+    #c7b88c !important;
+}
+
+body[data-time-of-day="day"][data-shell-variant="creative-terminal"] .creative-stage {
+  background:
+    var(--creative-scene-image, url("assets/pixel/composed/creative-room-scene-v2-day-256.png")) center / contain no-repeat,
+    #c9b58c !important;
+}
+
+@media (max-width: 820px) {
+  body[data-shell-variant="creative-terminal"] .creative-shell {
+    --im-scene-rail-width: min(232px, calc(100vw - 28px));
+  }
+
+  body[data-shell-variant="creative-terminal"] .creative-layout {
+    grid-template-columns: 1fr !important;
+  }
+
+  body[data-shell-variant="creative-terminal"] .creative-stage {
+    min-height: calc(100svh - 74px) !important;
+  }
+
+  body[data-time-of-day="day"][data-shell-page="hub"][data-shell-variant="public-square"] .public-square-stage {
+    background:
+      url("assets/pixel/composed/hub-main-city-scene-v1-mobile-day-256.png") center / cover no-repeat,
+      #c7b88c !important;
+  }
+
+  body[data-time-of-day="day"][data-shell-variant="creative-terminal"] .creative-stage {
+    background:
+      linear-gradient(180deg, rgba(255, 231, 178, 0.03), rgba(255, 231, 178, 0.08)),
+      var(--creative-scene-image, url("assets/pixel/composed/creative-room-scene-v2-mobile-day-256.png")) center / cover no-repeat,
+      #c9b58c !important;
   }
 }

@@ -115,7 +115,7 @@ mod tests {
     fn conversation_topic_subscriptions_use_codec_topics_and_recovery() {
         let conversations = vec![
             test_conversation("room:city:core-harbor:lobby", ConversationKind::Room),
-            test_conversation("dm:builder:rsaga", ConversationKind::Direct),
+            test_conversation("dm:rsaga:builder", ConversationKind::Direct),
         ];
 
         let subscriptions = conversation_topic_subscriptions(&conversations);

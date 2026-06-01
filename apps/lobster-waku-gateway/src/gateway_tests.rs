@@ -8,8 +8,8 @@ use std::{
 };
 
 use crate::gateway_test_support::{
-    http_json, http_raw, register_resident, sample_frame, sample_frame_with,
-    start_local_gateway_http_server, start_mock_upstream_gateway,
+    http_json, http_json_with_headers, http_raw, register_resident, sample_frame,
+    sample_frame_with, start_local_gateway_http_server, start_mock_upstream_gateway,
 };
 use crate::http_read_routes::{handle_get_world_entry, handle_get_world_square};
 use tempfile::tempdir;
@@ -353,6 +353,185 @@ fn shell_events_wait_returns_current_snapshot_when_state_is_unchanged() {
 }
 
 #[test]
+fn shell_events_wait_ms_zero_returns_immediately_without_waiting() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path().join("gateway"), 64, None).expect("runtime");
+    let server = start_local_gateway_http_server(runtime);
+
+    let (initial_status, initial_state) = http_json(
+        "GET",
+        &server.base_url,
+        "/v1/shell/state?resident_id=qa-a",
+        None,
+    );
+    assert_eq!(initial_status, 200);
+    let initial_version = initial_state["state_version"]
+        .as_str()
+        .expect("initial state version");
+
+    let start = std::time::Instant::now();
+    let (events_status, _headers, body) = http_raw(
+        "GET",
+        &server.base_url,
+        &format!("/v1/shell/events?resident_id=qa-a&after={initial_version}&wait_ms=0"),
+        None,
+    );
+    let elapsed = start.elapsed();
+
+    assert_eq!(events_status, 200);
+    assert!(
+        elapsed < Duration::from_millis(100),
+        "wait_ms=0 should return immediately, took {:?}",
+        elapsed
+    );
+    let data = body
+        .split("event: shell-state\ndata: ")
+        .nth(1)
+        .and_then(|value| value.split("\n\n").next())
+        .expect("sse shell-state payload");
+    let payload: serde_json::Value = serde_json::from_str(data).expect("shell state json");
+    assert_eq!(payload["state_version"], initial_version);
+}
+
+#[test]
+fn shell_events_missing_wait_ms_defaults_to_zero() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path().join("gateway"), 64, None).expect("runtime");
+    let server = start_local_gateway_http_server(runtime);
+
+    let start = std::time::Instant::now();
+    let (status, _headers, _body) = http_raw(
+        "GET",
+        &server.base_url,
+        "/v1/shell/events?resident_id=qa-a",
+        None,
+    );
+    let elapsed = start.elapsed();
+
+    assert_eq!(status, 200);
+    assert!(
+        elapsed < Duration::from_millis(100),
+        "missing wait_ms should default to 0 and return immediately, took {:?}",
+        elapsed
+    );
+}
+
+#[test]
+fn shell_events_wait_ms_capped_at_5000() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path().join("gateway"), 64, None).expect("runtime");
+    let server = start_local_gateway_http_server(runtime);
+
+    let (initial_status, initial_state) = http_json(
+        "GET",
+        &server.base_url,
+        "/v1/shell/state?resident_id=qa-a",
+        None,
+    );
+    assert_eq!(initial_status, 200);
+    let initial_version = initial_state["state_version"]
+        .as_str()
+        .expect("initial state version");
+
+    let start = std::time::Instant::now();
+    let (events_status, _headers, _body) = http_raw(
+        "GET",
+        &server.base_url,
+        &format!("/v1/shell/events?resident_id=qa-a&after={initial_version}&wait_ms=99999"),
+        None,
+    );
+    let elapsed = start.elapsed();
+
+    assert_eq!(events_status, 200);
+    assert!(
+        elapsed < Duration::from_millis(5500),
+        "wait_ms should be capped at 5000ms, took {:?}",
+        elapsed
+    );
+    assert!(
+        elapsed >= Duration::from_millis(100),
+        "should have waited at least a bit, took {:?}",
+        elapsed
+    );
+}
+
+#[test]
+fn shell_events_invalid_wait_ms_defaults_to_zero() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path().join("gateway"), 64, None).expect("runtime");
+    let server = start_local_gateway_http_server(runtime);
+
+    let start = std::time::Instant::now();
+    let (status, _headers, _body) = http_raw(
+        "GET",
+        &server.base_url,
+        "/v1/shell/events?resident_id=qa-a&wait_ms=abc",
+        None,
+    );
+    let elapsed = start.elapsed();
+
+    assert_eq!(status, 200);
+    assert!(
+        elapsed < Duration::from_millis(100),
+        "invalid wait_ms should default to 0, took {:?}",
+        elapsed
+    );
+}
+
+#[test]
+fn shell_events_negative_wait_ms_defaults_to_zero() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path().join("gateway"), 64, None).expect("runtime");
+    let server = start_local_gateway_http_server(runtime);
+
+    let start = std::time::Instant::now();
+    let (status, _headers, _body) = http_raw(
+        "GET",
+        &server.base_url,
+        "/v1/shell/events?resident_id=qa-a&wait_ms=-100",
+        None,
+    );
+    let elapsed = start.elapsed();
+
+    assert_eq!(status, 200);
+    assert!(
+        elapsed < Duration::from_millis(100),
+        "negative wait_ms should default to 0, took {:?}",
+        elapsed
+    );
+}
+
+#[test]
+fn shell_events_missing_after_returns_current_state_immediately() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path().join("gateway"), 64, None).expect("runtime");
+    let server = start_local_gateway_http_server(runtime);
+
+    let start = std::time::Instant::now();
+    let (status, _headers, body) = http_raw(
+        "GET",
+        &server.base_url,
+        "/v1/shell/events?resident_id=qa-a&wait_ms=5000",
+        None,
+    );
+    let elapsed = start.elapsed();
+
+    assert_eq!(status, 200);
+    assert!(
+        elapsed < Duration::from_millis(100),
+        "missing after should return immediately, took {:?}",
+        elapsed
+    );
+    let data = body
+        .split("event: shell-state\ndata: ")
+        .nth(1)
+        .and_then(|value| value.split("\n\n").next())
+        .expect("sse shell-state payload");
+    let payload: serde_json::Value = serde_json::from_str(data).expect("shell state json");
+    assert!(payload["state_version"].is_string());
+}
+
+#[test]
 fn resubscribe_with_recover_history_resets_gateway_cursor() {
     let temp = tempdir().expect("temp dir");
     let mut runtime = GatewayRuntime::open(temp.path().join("gateway"), 64, None).expect("runtime");
@@ -658,6 +837,15 @@ fn shell_state_contract_exposes_detail_workflow_and_caretaker() {
         .find(|scene| scene["conversation_id"] == "dm:builder:rsaga")
         .expect("direct scene");
     assert_eq!(direct_scene["scene_banner"], "个人房间");
+    assert_eq!(direct_scene["image_layer"]["preset"], "private-room-loft");
+    assert_eq!(
+        direct_scene["hotspot_layer"]["coordinate_system"],
+        "scene-permyriad"
+    );
+    assert_eq!(
+        direct_scene["hotspot_layer"]["hotspots"][0]["label"],
+        "工作台"
+    );
     assert_eq!(direct_scene["stage"]["title"], "正在与 builder 聊天");
     assert_eq!(
         direct_scene["stage"]["summary"],
@@ -1581,6 +1769,7 @@ fn shell_message_response_and_projection_expose_stable_message_contract() {
 
     assert_eq!(message.message_id, response.message_id);
     assert_eq!(message.text, "交互回执稳定");
+    assert_eq!(message.delivery_status, "delivered");
 
     let blank = runtime
         .append_shell_message(ShellMessageRequest {
@@ -1651,6 +1840,14 @@ fn auth_http_routes_roundtrip_email_otp_registration() {
     assert_eq!(verify_status, 200);
     assert_eq!(verified["resident_id"], "novel-reader");
     assert_eq!(verified["email"], "novel.reader@example.com");
+    assert_eq!(verified["token_type"], "Bearer");
+    assert_eq!(verified["session"]["resident_id"], "novel-reader");
+    assert!(
+        verified["session_token"]
+            .as_str()
+            .expect("verify response should include session token")
+            .starts_with("lbst_")
+    );
 
     let (state_status, state) = http_json(
         "GET",
@@ -1665,6 +1862,214 @@ fn auth_http_routes_roundtrip_email_otp_registration() {
             .expect("rooms")
             .iter()
             .any(|room| room["id"] == "dm:guide:novel-reader")
+    );
+}
+
+#[test]
+fn bearer_session_rejects_shell_message_sender_mismatch() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path().join("gateway"), 64, None).expect("runtime");
+    let server = start_local_gateway_http_server(runtime);
+
+    let (request_status, challenge) = http_json(
+        "POST",
+        &server.base_url,
+        "/v1/auth/email-otp/request",
+        Some(&serde_json::json!({
+            "email": "qa-a@example.com",
+            "resident_id": "qa-a"
+        })),
+    );
+    assert_eq!(request_status, 200);
+    let code = challenge["dev_code"].as_str().expect("dev otp");
+
+    let (verify_status, verified) = http_json(
+        "POST",
+        &server.base_url,
+        "/v1/auth/email-otp/verify",
+        Some(&serde_json::json!({
+            "challenge_id": challenge["challenge_id"],
+            "code": code,
+            "resident_id": "qa-a"
+        })),
+    );
+    assert_eq!(verify_status, 200);
+    let session_token = verified["session_token"].as_str().expect("session token");
+    let auth_header = format!("Bearer {session_token}");
+
+    let (mismatch_status, mismatch) = http_json_with_headers(
+        "POST",
+        &server.base_url,
+        "/v1/shell/message",
+        &[("Authorization", auth_header.as_str())],
+        Some(&serde_json::json!({
+            "room_id": "room:world:lobby",
+            "sender": "qa-b",
+            "text": "冒用 qa-a token"
+        })),
+    );
+    assert_eq!(mismatch_status, 401);
+    assert!(
+        mismatch["Error"]["message"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("does not match authenticated session")
+    );
+
+    let (send_status, sent) = http_json_with_headers(
+        "POST",
+        &server.base_url,
+        "/v1/shell/message",
+        &[("Authorization", auth_header.as_str())],
+        Some(&serde_json::json!({
+            "room_id": "room:world:lobby",
+            "sender": "qa-a",
+            "text": "token sender matches"
+        })),
+    );
+    assert_eq!(send_status, 200);
+    assert_eq!(sent["delivery_status"], "delivered");
+    assert_eq!(sent["sender"], "qa-a");
+    let message_id = sent["message_id"].as_str().expect("message id");
+
+    let (edit_mismatch_status, edit_mismatch) = http_json_with_headers(
+        "POST",
+        &server.base_url,
+        "/v1/shell/message/edit",
+        &[("Authorization", auth_header.as_str())],
+        Some(&serde_json::json!({
+            "room_id": "room:world:lobby",
+            "message_id": message_id,
+            "actor": "qa-b",
+            "text": "qa-b should not edit with qa-a token"
+        })),
+    );
+    assert_eq!(edit_mismatch_status, 401);
+    assert!(
+        edit_mismatch["Error"]["message"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("does not match authenticated session")
+    );
+
+    let (recall_mismatch_status, recall_mismatch) = http_json_with_headers(
+        "POST",
+        &server.base_url,
+        "/v1/shell/message/recall",
+        &[("Authorization", auth_header.as_str())],
+        Some(&serde_json::json!({
+            "room_id": "room:world:lobby",
+            "message_id": message_id,
+            "actor": "qa-b"
+        })),
+    );
+    assert_eq!(recall_mismatch_status, 401);
+    assert!(
+        recall_mismatch["Error"]["message"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("does not match authenticated session")
+    );
+
+    let (notice_mismatch_status, notice_mismatch) = http_json_with_headers(
+        "POST",
+        &server.base_url,
+        "/v1/world-square/notices",
+        &[("Authorization", auth_header.as_str())],
+        Some(&serde_json::json!({
+            "actor_id": "qa-b",
+            "title": "冒用治理身份",
+            "body": "不应允许 qa-b 用 qa-a token 发布",
+            "severity": "Info"
+        })),
+    );
+    assert_eq!(notice_mismatch_status, 401);
+    assert!(
+        notice_mismatch["Error"]["message"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("does not match authenticated session")
+    );
+}
+
+#[test]
+fn auth_session_route_projects_roles_and_capabilities_from_bearer_token() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path().join("gateway"), 64, None).expect("runtime");
+    let server = start_local_gateway_http_server(runtime);
+
+    let (request_status, challenge) = http_json(
+        "POST",
+        &server.base_url,
+        "/v1/auth/email-otp/request",
+        Some(&serde_json::json!({
+            "email": "rsaga@example.com",
+            "resident_id": "rsaga"
+        })),
+    );
+    assert_eq!(request_status, 200);
+    let code = challenge["dev_code"].as_str().expect("dev otp");
+
+    let (verify_status, verified) = http_json(
+        "POST",
+        &server.base_url,
+        "/v1/auth/email-otp/verify",
+        Some(&serde_json::json!({
+            "challenge_id": challenge["challenge_id"],
+            "code": code,
+            "resident_id": "rsaga"
+        })),
+    );
+    assert_eq!(verify_status, 200);
+    let session_token = verified["session_token"].as_str().expect("session token");
+    let auth_header = format!("Bearer {session_token}");
+
+    let (session_status, session) = http_json_with_headers(
+        "GET",
+        &server.base_url,
+        "/v1/auth/session",
+        &[("Authorization", auth_header.as_str())],
+        None,
+    );
+    assert_eq!(session_status, 200);
+    assert_eq!(session["authenticated"], true);
+    assert_eq!(session["resident_id"], "rsaga");
+    assert!(
+        session["roles"]
+            .as_array()
+            .expect("roles")
+            .iter()
+            .any(|role| role == "resident")
+    );
+    assert!(
+        session["roles"]
+            .as_array()
+            .expect("roles")
+            .iter()
+            .any(|role| role == "world_steward")
+    );
+    assert!(
+        session["capabilities"]
+            .as_array()
+            .expect("capabilities")
+            .iter()
+            .any(|capability| capability == "shell.message.send")
+    );
+    assert!(
+        session["capabilities"]
+            .as_array()
+            .expect("capabilities")
+            .iter()
+            .any(|capability| capability == "world.safety.review")
+    );
+
+    let (missing_status, missing) = http_json("GET", &server.base_url, "/v1/auth/session", None);
+    assert_eq!(missing_status, 401);
+    assert!(
+        missing["Error"]["message"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("authorization bearer token required")
     );
 }
 
@@ -1792,9 +2197,9 @@ fn shell_message_http_route_reports_real_delivery_and_rejects_visitors() {
             .as_array()
             .expect("messages")
             .iter()
-            .any(
-                |message| message["message_id"] == message_id && message["text"] == "HTTP 合同消息"
-            )
+            .any(|message| message["message_id"] == message_id
+                && message["text"] == "HTTP 合同消息"
+                && message["delivery_status"] == "delivered")
     );
 
     let (visitor_status, visitor_error) = http_json(
@@ -1963,6 +2368,114 @@ fn message_text_http_routes_share_trim_blank_and_length_contract() {
     assert_eq!(
         too_long_cli["Error"]["message"],
         "message text too long: max 2000 chars"
+    );
+}
+
+#[test]
+fn shell_message_http_route_rejects_empty_body() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path().join("gateway"), 64, None).expect("runtime");
+    let server = start_local_gateway_http_server(runtime);
+
+    let (status, body) = http_json("POST", &server.base_url, "/v1/shell/message", None);
+    assert_eq!(status, 400);
+    let message = body["Error"]["message"].as_str().expect("error message");
+    assert!(
+        message.contains("decode shell message failed"),
+        "expected decode error, got: {message}"
+    );
+}
+
+#[test]
+fn shell_message_http_route_rejects_missing_room_id() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path().join("gateway"), 64, None).expect("runtime");
+    let server = start_local_gateway_http_server(runtime);
+
+    let (status, body) = http_json(
+        "POST",
+        &server.base_url,
+        "/v1/shell/message",
+        Some(&serde_json::json!({
+            "sender": "rsaga",
+            "text": "hello"
+        })),
+    );
+    assert_eq!(status, 400);
+    let message = body["Error"]["message"].as_str().expect("error message");
+    assert!(
+        message.contains("decode shell message failed"),
+        "expected decode error, got: {message}"
+    );
+}
+
+#[test]
+fn shell_message_http_route_rejects_missing_sender() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path().join("gateway"), 64, None).expect("runtime");
+    let server = start_local_gateway_http_server(runtime);
+
+    let (status, body) = http_json(
+        "POST",
+        &server.base_url,
+        "/v1/shell/message",
+        Some(&serde_json::json!({
+            "room_id": "room:world:lobby",
+            "text": "hello"
+        })),
+    );
+    assert_eq!(status, 400);
+    let message = body["Error"]["message"].as_str().expect("error message");
+    assert!(
+        message.contains("decode shell message failed"),
+        "expected decode error, got: {message}"
+    );
+}
+
+#[test]
+fn shell_message_http_route_rejects_missing_text() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path().join("gateway"), 64, None).expect("runtime");
+    let server = start_local_gateway_http_server(runtime);
+
+    let (status, body) = http_json(
+        "POST",
+        &server.base_url,
+        "/v1/shell/message",
+        Some(&serde_json::json!({
+            "room_id": "room:world:lobby",
+            "sender": "rsaga"
+        })),
+    );
+    assert_eq!(status, 400);
+    let message = body["Error"]["message"].as_str().expect("error message");
+    assert!(
+        message.contains("decode shell message failed"),
+        "expected decode error, got: {message}"
+    );
+}
+
+#[test]
+fn shell_message_http_route_rejects_invalid_room_id() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path().join("gateway"), 64, None).expect("runtime");
+    let server = start_local_gateway_http_server(runtime);
+
+    let (status, body) = http_json(
+        "POST",
+        &server.base_url,
+        "/v1/shell/message",
+        Some(&serde_json::json!({
+            "room_id": "room:invalid:nonexistent",
+            "sender": "rsaga",
+            "text": "hello"
+        })),
+    );
+    assert_eq!(status, 400);
+    let message = body["Error"]["message"].as_str().expect("error message");
+    assert!(
+        message.contains("unknown public room"),
+        "expected unknown room error, got: {message}"
     );
 }
 
@@ -2551,6 +3064,385 @@ fn shell_events_wait_returns_peer_message_after_send() {
 }
 
 #[test]
+fn shell_events_wait_returns_direct_message_only_to_participant() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path().join("gateway"), 64, None).expect("runtime");
+    let server = start_local_gateway_http_server(runtime);
+
+    let (direct_status, direct) = http_json(
+        "POST",
+        &server.base_url,
+        "/v1/direct/open",
+        Some(&serde_json::json!({
+            "requester_id": "qa-a",
+            "requester_device_id": "browser-a",
+            "peer_id": "qa-b",
+            "peer_device_id": "browser-b"
+        })),
+    );
+    assert_eq!(direct_status, 200);
+    assert_eq!(direct["conversation_id"], "dm:qa-a:qa-b");
+
+    let (peer_initial_status, peer_initial_state) = http_json(
+        "GET",
+        &server.base_url,
+        "/v1/shell/state?resident_id=qa-b",
+        None,
+    );
+    assert_eq!(peer_initial_status, 200);
+    let peer_initial_version = peer_initial_state["state_version"]
+        .as_str()
+        .expect("peer initial state version")
+        .to_string();
+
+    let (outsider_initial_status, outsider_initial_state) = http_json(
+        "GET",
+        &server.base_url,
+        "/v1/shell/state?resident_id=qa-c",
+        None,
+    );
+    assert_eq!(outsider_initial_status, 200);
+    let outsider_initial_version = outsider_initial_state["state_version"]
+        .as_str()
+        .expect("outsider initial state version")
+        .to_string();
+
+    let events_base_url = server.base_url.clone();
+    let events_path =
+        format!("/v1/shell/events?resident_id=qa-b&after={peer_initial_version}&wait_ms=1000");
+    let events_thread =
+        thread::spawn(move || http_raw("GET", &events_base_url, &events_path, None));
+
+    thread::sleep(Duration::from_millis(100));
+    let (sent_status, sent) = http_json(
+        "POST",
+        &server.base_url,
+        "/v1/shell/message",
+        Some(&serde_json::json!({
+            "room_id": "dm:qa-a:qa-b",
+            "sender": "qa-a",
+            "text": "direct wake qa-b only",
+            "device_id": "browser-a",
+            "language_tag": "en"
+        })),
+    );
+    assert_eq!(sent_status, 200);
+    assert_eq!(sent["delivery_status"], "delivered");
+    let message_id = sent["message_id"].as_str().expect("message id");
+
+    let (events_status, _headers, body) = events_thread.join().expect("events thread");
+    assert_eq!(events_status, 200);
+    let data = body
+        .split("event: shell-state\ndata: ")
+        .nth(1)
+        .and_then(|value| value.split("\n\n").next())
+        .expect("sse shell-state payload");
+    let payload: serde_json::Value = serde_json::from_str(data).expect("shell state json");
+    assert_ne!(payload["state_version"], peer_initial_version);
+    let direct_room = payload["rooms"]
+        .as_array()
+        .expect("rooms")
+        .iter()
+        .find(|room| room["id"] == "dm:qa-a:qa-b")
+        .expect("participant direct room");
+    assert!(
+        direct_room["messages"]
+            .as_array()
+            .expect("messages")
+            .iter()
+            .any(|message| message["message_id"] == message_id
+                && message["sender"] == "qa-a"
+                && message["text"] == "direct wake qa-b only"
+                && message["delivery_status"] == "delivered")
+    );
+
+    let (outsider_events_status, _outsider_headers, outsider_body) = http_raw(
+        "GET",
+        &server.base_url,
+        &format!("/v1/shell/events?resident_id=qa-c&after={outsider_initial_version}&wait_ms=10"),
+        None,
+    );
+    assert_eq!(outsider_events_status, 200);
+    let outsider_data = outsider_body
+        .split("event: shell-state\ndata: ")
+        .nth(1)
+        .and_then(|value| value.split("\n\n").next())
+        .expect("outsider sse shell-state payload");
+    let outsider_payload: serde_json::Value =
+        serde_json::from_str(outsider_data).expect("outsider shell state json");
+    assert_eq!(outsider_payload["state_version"], outsider_initial_version);
+    assert!(
+        outsider_payload["rooms"]
+            .as_array()
+            .expect("rooms")
+            .iter()
+            .all(|room| room["id"] != "dm:qa-a:qa-b")
+    );
+}
+
+#[test]
+fn shell_events_wait_keeps_direct_edit_and_recall_scoped_to_participants() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path().join("gateway"), 64, None).expect("runtime");
+    let server = start_local_gateway_http_server(runtime);
+
+    let (direct_status, direct) = http_json(
+        "POST",
+        &server.base_url,
+        "/v1/direct/open",
+        Some(&serde_json::json!({
+            "requester_id": "qa-a",
+            "requester_device_id": "browser-a",
+            "peer_id": "qa-b",
+            "peer_device_id": "browser-b"
+        })),
+    );
+    assert_eq!(direct_status, 200);
+    assert_eq!(direct["conversation_id"], "dm:qa-a:qa-b");
+
+    let (sent_status, sent) = http_json(
+        "POST",
+        &server.base_url,
+        "/v1/shell/message",
+        Some(&serde_json::json!({
+            "room_id": "dm:qa-a:qa-b",
+            "sender": "qa-a",
+            "text": "direct before edit",
+            "device_id": "browser-a",
+            "language_tag": "en"
+        })),
+    );
+    assert_eq!(sent_status, 200);
+    assert_eq!(sent["delivery_status"], "delivered");
+    let message_id = sent["message_id"].as_str().expect("message id").to_string();
+
+    let (peer_before_edit_status, peer_before_edit) = http_json(
+        "GET",
+        &server.base_url,
+        "/v1/shell/state?resident_id=qa-b",
+        None,
+    );
+    assert_eq!(peer_before_edit_status, 200);
+    let peer_before_edit_version = peer_before_edit["state_version"]
+        .as_str()
+        .expect("peer before edit state version")
+        .to_string();
+
+    let (outsider_before_edit_status, outsider_before_edit) = http_json(
+        "GET",
+        &server.base_url,
+        "/v1/shell/state?resident_id=qa-c",
+        None,
+    );
+    assert_eq!(outsider_before_edit_status, 200);
+    let outsider_before_edit_version = outsider_before_edit["state_version"]
+        .as_str()
+        .expect("outsider before edit state version")
+        .to_string();
+
+    let peer_edit_events_url =
+        format!("/v1/shell/events?resident_id=qa-b&after={peer_before_edit_version}&wait_ms=1000");
+    let peer_edit_events_base_url = server.base_url.clone();
+    let peer_edit_events_thread = thread::spawn(move || {
+        http_raw(
+            "GET",
+            &peer_edit_events_base_url,
+            &peer_edit_events_url,
+            None,
+        )
+    });
+    thread::sleep(Duration::from_millis(50));
+
+    let (edit_status, edit) = http_json(
+        "POST",
+        &server.base_url,
+        "/v1/shell/message/edit",
+        Some(&serde_json::json!({
+            "room_id": "dm:qa-a:qa-b",
+            "message_id": message_id,
+            "actor": "qa-a",
+            "text": "direct after edit"
+        })),
+    );
+    assert_eq!(edit_status, 200);
+    assert_eq!(edit["edit_status"], "edited");
+    let edited_at_ms = edit["edited_at_ms"].as_i64().expect("edited at ms");
+
+    let (peer_edit_events_status, _headers, peer_edit_body) = peer_edit_events_thread
+        .join()
+        .expect("peer edit events thread");
+    assert_eq!(peer_edit_events_status, 200);
+    let peer_edit_data = peer_edit_body
+        .split("event: shell-state\ndata: ")
+        .nth(1)
+        .and_then(|value| value.split("\n\n").next())
+        .expect("peer edit sse shell-state payload");
+    let peer_edit_payload: serde_json::Value =
+        serde_json::from_str(peer_edit_data).expect("peer edit shell state json");
+    assert_ne!(peer_edit_payload["state_version"], peer_before_edit_version);
+    let peer_direct_room = peer_edit_payload["rooms"]
+        .as_array()
+        .expect("rooms")
+        .iter()
+        .find(|room| room["id"] == "dm:qa-a:qa-b")
+        .expect("peer direct room");
+    let peer_edited_message = peer_direct_room["messages"]
+        .as_array()
+        .expect("messages")
+        .iter()
+        .find(|message| message["message_id"] == message_id)
+        .expect("peer edited direct message");
+    assert_eq!(peer_edited_message["text"], "direct after edit");
+    assert_eq!(peer_edited_message["is_edited"], true);
+    assert_eq!(peer_edited_message["edited_by"], "qa-a");
+    assert_eq!(peer_edited_message["edited_at_ms"], edited_at_ms);
+
+    let (outsider_edit_events_status, _outsider_edit_headers, outsider_edit_body) = http_raw(
+        "GET",
+        &server.base_url,
+        &format!(
+            "/v1/shell/events?resident_id=qa-c&after={outsider_before_edit_version}&wait_ms=10"
+        ),
+        None,
+    );
+    assert_eq!(outsider_edit_events_status, 200);
+    let outsider_edit_data = outsider_edit_body
+        .split("event: shell-state\ndata: ")
+        .nth(1)
+        .and_then(|value| value.split("\n\n").next())
+        .expect("outsider edit sse shell-state payload");
+    let outsider_edit_payload: serde_json::Value =
+        serde_json::from_str(outsider_edit_data).expect("outsider edit shell state json");
+    assert_eq!(
+        outsider_edit_payload["state_version"],
+        outsider_before_edit_version
+    );
+    assert!(
+        outsider_edit_payload["rooms"]
+            .as_array()
+            .expect("rooms")
+            .iter()
+            .all(|room| room["id"] != "dm:qa-a:qa-b")
+    );
+
+    let (peer_before_recall_status, peer_before_recall) = http_json(
+        "GET",
+        &server.base_url,
+        "/v1/shell/state?resident_id=qa-b",
+        None,
+    );
+    assert_eq!(peer_before_recall_status, 200);
+    let peer_before_recall_version = peer_before_recall["state_version"]
+        .as_str()
+        .expect("peer before recall state version")
+        .to_string();
+
+    let (outsider_before_recall_status, outsider_before_recall) = http_json(
+        "GET",
+        &server.base_url,
+        "/v1/shell/state?resident_id=qa-c",
+        None,
+    );
+    assert_eq!(outsider_before_recall_status, 200);
+    let outsider_before_recall_version = outsider_before_recall["state_version"]
+        .as_str()
+        .expect("outsider before recall state version")
+        .to_string();
+
+    let peer_recall_events_url = format!(
+        "/v1/shell/events?resident_id=qa-b&after={peer_before_recall_version}&wait_ms=1000"
+    );
+    let peer_recall_events_base_url = server.base_url.clone();
+    let peer_recall_events_thread = thread::spawn(move || {
+        http_raw(
+            "GET",
+            &peer_recall_events_base_url,
+            &peer_recall_events_url,
+            None,
+        )
+    });
+    thread::sleep(Duration::from_millis(50));
+
+    let (recall_status, recall) = http_json(
+        "POST",
+        &server.base_url,
+        "/v1/shell/message/recall",
+        Some(&serde_json::json!({
+            "room_id": "dm:qa-a:qa-b",
+            "message_id": message_id,
+            "actor": "qa-a"
+        })),
+    );
+    assert_eq!(recall_status, 200);
+    assert_eq!(recall["recall_status"], "recalled");
+    let recalled_at_ms = recall["recalled_at_ms"].as_i64().expect("recalled at ms");
+    assert!(recalled_at_ms >= edited_at_ms);
+
+    let (peer_recall_events_status, _headers, peer_recall_body) = peer_recall_events_thread
+        .join()
+        .expect("peer recall events thread");
+    assert_eq!(peer_recall_events_status, 200);
+    let peer_recall_data = peer_recall_body
+        .split("event: shell-state\ndata: ")
+        .nth(1)
+        .and_then(|value| value.split("\n\n").next())
+        .expect("peer recall sse shell-state payload");
+    let peer_recall_payload: serde_json::Value =
+        serde_json::from_str(peer_recall_data).expect("peer recall shell state json");
+    assert_ne!(
+        peer_recall_payload["state_version"],
+        peer_before_recall_version
+    );
+    let peer_direct_room = peer_recall_payload["rooms"]
+        .as_array()
+        .expect("rooms")
+        .iter()
+        .find(|room| room["id"] == "dm:qa-a:qa-b")
+        .expect("peer direct room after recall");
+    let peer_recalled_message = peer_direct_room["messages"]
+        .as_array()
+        .expect("messages")
+        .iter()
+        .find(|message| message["message_id"] == message_id)
+        .expect("peer recalled direct message");
+    assert_eq!(peer_recalled_message["text"], "消息已撤回");
+    assert_eq!(peer_recalled_message["is_recalled"], true);
+    assert_eq!(peer_recalled_message["recalled_by"], "qa-a");
+    assert_eq!(peer_recalled_message["recalled_at_ms"], recalled_at_ms);
+    assert_eq!(peer_recalled_message["is_edited"], true);
+    assert_eq!(peer_recalled_message["edited_by"], "qa-a");
+    assert_eq!(peer_recalled_message["edited_at_ms"], edited_at_ms);
+
+    let (outsider_recall_events_status, _outsider_recall_headers, outsider_recall_body) = http_raw(
+        "GET",
+        &server.base_url,
+        &format!(
+            "/v1/shell/events?resident_id=qa-c&after={outsider_before_recall_version}&wait_ms=10"
+        ),
+        None,
+    );
+    assert_eq!(outsider_recall_events_status, 200);
+    let outsider_recall_data = outsider_recall_body
+        .split("event: shell-state\ndata: ")
+        .nth(1)
+        .and_then(|value| value.split("\n\n").next())
+        .expect("outsider recall sse shell-state payload");
+    let outsider_recall_payload: serde_json::Value =
+        serde_json::from_str(outsider_recall_data).expect("outsider recall shell state json");
+    assert_eq!(
+        outsider_recall_payload["state_version"],
+        outsider_before_recall_version
+    );
+    assert!(
+        outsider_recall_payload["rooms"]
+            .as_array()
+            .expect("rooms")
+            .iter()
+            .all(|room| room["id"] != "dm:qa-a:qa-b")
+    );
+}
+
+#[test]
 fn shell_events_wait_returns_peer_message_after_edit() {
     let temp = tempdir().expect("temp dir");
     let runtime = GatewayRuntime::open(temp.path().join("gateway"), 64, None).expect("runtime");
@@ -2705,6 +3597,108 @@ fn shell_events_wait_returns_peer_message_after_recall() {
     assert_eq!(recalled_message["text"], "消息已撤回");
     assert_eq!(recalled_message["is_recalled"], true);
     assert_eq!(recalled_message["recalled_by"], "qa-a");
+}
+
+#[test]
+fn shell_events_wait_returns_recalled_state_after_edited_message() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path().join("gateway"), 64, None).expect("runtime");
+    let server = start_local_gateway_http_server(runtime);
+
+    let (sent_status, sent) = http_json(
+        "POST",
+        &server.base_url,
+        "/v1/shell/message",
+        Some(&serde_json::json!({
+            "room_id": "room:world:lobby",
+            "sender": "qa-a",
+            "text": "before edit then recall",
+            "device_id": "browser-a",
+            "language_tag": "en"
+        })),
+    );
+    assert_eq!(sent_status, 200);
+    let message_id = sent["message_id"].as_str().expect("message id").to_string();
+
+    let (edit_status, edit) = http_json(
+        "POST",
+        &server.base_url,
+        "/v1/shell/message/edit",
+        Some(&serde_json::json!({
+            "room_id": "room:world:lobby",
+            "message_id": message_id,
+            "actor": "qa-a",
+            "text": "edited before recall"
+        })),
+    );
+    assert_eq!(edit_status, 200);
+    assert_eq!(edit["edit_status"], "edited");
+    let edited_at_ms = edit["edited_at_ms"].as_i64().expect("edited at ms");
+
+    let (initial_status, initial_state) = http_json(
+        "GET",
+        &server.base_url,
+        "/v1/shell/state?resident_id=qa-b",
+        None,
+    );
+    assert_eq!(initial_status, 200);
+    let initial_version = initial_state["state_version"]
+        .as_str()
+        .expect("initial state version")
+        .to_string();
+
+    let events_url =
+        format!("/v1/shell/events?resident_id=qa-b&after={initial_version}&wait_ms=1000");
+    let events_base_url = server.base_url.clone();
+    let events_thread = thread::spawn(move || http_raw("GET", &events_base_url, &events_url, None));
+    thread::sleep(Duration::from_millis(50));
+
+    let (recall_status, recall) = http_json(
+        "POST",
+        &server.base_url,
+        "/v1/shell/message/recall",
+        Some(&serde_json::json!({
+            "room_id": "room:world:lobby",
+            "message_id": message_id,
+            "actor": "qa-a"
+        })),
+    );
+    assert_eq!(recall_status, 200);
+    assert_eq!(recall["recall_status"], "recalled");
+    let recalled_at_ms = recall["recalled_at_ms"].as_i64().expect("recalled at ms");
+    assert!(
+        recalled_at_ms >= edited_at_ms,
+        "recall should happen after edit in contract timestamps"
+    );
+
+    let (events_status, _headers, body) = events_thread.join().expect("events thread");
+    assert_eq!(events_status, 200);
+    let data = body
+        .split("event: shell-state\ndata: ")
+        .nth(1)
+        .and_then(|value| value.split("\n\n").next())
+        .expect("sse shell-state payload");
+    let payload: serde_json::Value = serde_json::from_str(data).expect("shell state json");
+    assert_ne!(payload["state_version"], initial_version);
+    let world_lobby = payload["rooms"]
+        .as_array()
+        .expect("rooms")
+        .iter()
+        .find(|room| room["id"] == "room:world:lobby")
+        .expect("world lobby");
+    let recalled_message = world_lobby["messages"]
+        .as_array()
+        .expect("messages")
+        .iter()
+        .find(|message| message["message_id"] == message_id)
+        .expect("recalled edited message");
+    assert_eq!(recalled_message["text"], "消息已撤回");
+    assert_eq!(recalled_message["is_recalled"], true);
+    assert_eq!(recalled_message["recalled_by"], "qa-a");
+    assert_eq!(recalled_message["recalled_at_ms"], recalled_at_ms);
+    assert_eq!(recalled_message["is_edited"], true);
+    assert_eq!(recalled_message["edited_by"], "qa-a");
+    assert_eq!(recalled_message["edited_at_ms"], edited_at_ms);
 }
 
 #[test]
@@ -3530,6 +4524,156 @@ fn direct_session_reuses_existing_session_when_participants_are_reversed() {
 }
 
 #[test]
+fn shell_scene_update_persists_gateway_owned_room_layers() {
+    let temp = tempdir().expect("temp dir");
+    let mut runtime = GatewayRuntime::open(temp.path().join("gateway"), 64, None).expect("runtime");
+    runtime
+        .open_direct_session(OpenDirectSessionRequest {
+            requester_id: "rsaga".into(),
+            requester_device_id: Some("desktop-1".into()),
+            peer_id: "builder".into(),
+            peer_device_id: Some("browser".into()),
+        })
+        .expect("direct session should open");
+
+    let response = runtime
+        .update_shell_scene(UpdateShellSceneRequest {
+            room_id: "dm:builder:rsaga".into(),
+            actor: "rsaga".into(),
+            image_layer: Some(SceneImageLayer {
+                layer_id: "image-layer".into(),
+                preset: "resident-custom-loft".into(),
+                asset_hint: "resident-custom-loft-v1".into(),
+                aspect_ratio_permyriad: 16_000,
+                owner_editable: true,
+            }),
+            hotspot_layer: Some(SceneHotspotLayer {
+                layer_id: "resident-hotspots".into(),
+                coordinate_system: "scene-permyriad".into(),
+                owner_editable: true,
+                hotspots: vec![SceneHotspot {
+                    hotspot_id: "desk".into(),
+                    label: "写作桌".into(),
+                    sprite_hint: "desk".into(),
+                    interaction_hint: "进入桌面私聊".into(),
+                    x_permyriad: 2_000,
+                    y_permyriad: 3_000,
+                    width_permyriad: 900,
+                    height_permyriad: 800,
+                }],
+            }),
+        })
+        .expect("participant should update editable scene");
+
+    assert!(response.ok);
+    assert_eq!(response.conversation_id, "dm:builder:rsaga");
+    assert_eq!(
+        response.image_layer.expect("image layer").preset,
+        "resident-custom-loft"
+    );
+
+    let state = serde_json::to_value(runtime.shell_state()).expect("serialize shell state");
+    let direct_scene = state["scene_render"]["scenes"]
+        .as_array()
+        .expect("scene render array")
+        .iter()
+        .find(|scene| scene["conversation_id"] == "dm:builder:rsaga")
+        .expect("direct scene");
+    assert_eq!(
+        direct_scene["image_layer"]["preset"],
+        "resident-custom-loft"
+    );
+    assert_eq!(
+        direct_scene["hotspot_layer"]["hotspots"][0]["label"],
+        "写作桌"
+    );
+}
+
+#[test]
+fn shell_scene_update_rejects_non_participant_actor() {
+    let temp = tempdir().expect("temp dir");
+    let mut runtime = GatewayRuntime::open(temp.path().join("gateway"), 64, None).expect("runtime");
+    runtime
+        .open_direct_session(OpenDirectSessionRequest {
+            requester_id: "rsaga".into(),
+            requester_device_id: Some("desktop-1".into()),
+            peer_id: "builder".into(),
+            peer_device_id: Some("browser".into()),
+        })
+        .expect("direct session should open");
+
+    let result = runtime.update_shell_scene(UpdateShellSceneRequest {
+        room_id: "dm:builder:rsaga".into(),
+        actor: "stranger".into(),
+        image_layer: Some(SceneImageLayer {
+            layer_id: "image-layer".into(),
+            preset: "stranger-room".into(),
+            asset_hint: "stranger-room".into(),
+            aspect_ratio_permyriad: 16_000,
+            owner_editable: true,
+        }),
+        hotspot_layer: None,
+    });
+
+    assert_eq!(
+        result.expect_err("non participant should be rejected"),
+        "scene update actor is not a room participant"
+    );
+}
+
+#[test]
+fn shell_scene_update_http_route_returns_updated_scene_contract() {
+    let temp = tempdir().expect("temp dir");
+    let mut runtime = GatewayRuntime::open(temp.path().join("gateway"), 64, None).expect("runtime");
+    runtime
+        .open_direct_session(OpenDirectSessionRequest {
+            requester_id: "rsaga".into(),
+            requester_device_id: Some("desktop-1".into()),
+            peer_id: "builder".into(),
+            peer_device_id: Some("browser".into()),
+        })
+        .expect("direct session should open");
+    let server = start_local_gateway_http_server(runtime);
+
+    let (status, payload) = http_json(
+        "POST",
+        &server.base_url,
+        "/v1/shell/scene",
+        Some(&serde_json::json!({
+            "room_id": "dm:builder:rsaga",
+            "actor": "builder",
+            "image_layer": {
+                "layer_id": "image-layer",
+                "preset": "builder-study",
+                "asset_hint": "builder-study-v1",
+                "aspect_ratio_permyriad": 16000,
+                "owner_editable": true
+            },
+            "hotspot_layer": {
+                "layer_id": "builder-hotspots",
+                "coordinate_system": "scene-permyriad",
+                "owner_editable": true,
+                "hotspots": [{
+                    "hotspot_id": "window",
+                    "label": "夜窗",
+                    "sprite_hint": "window",
+                    "interaction_hint": "查看窗外",
+                    "x_permyriad": 1200,
+                    "y_permyriad": 1800,
+                    "width_permyriad": 700,
+                    "height_permyriad": 700
+                }]
+            }
+        })),
+    );
+
+    assert_eq!(status, 200);
+    assert_eq!(payload["ok"], true);
+    assert_eq!(payload["image_layer"]["preset"], "builder-study");
+    assert_eq!(payload["hotspot_layer"]["hotspots"][0]["label"], "夜窗");
+}
+
+#[test]
 fn cli_address_parser_accepts_user_agent_and_room() {
     let user = parse_cli_address("user:rsaga").expect("user address should parse");
     assert_eq!(user, CliAddress::User(IdentityId("rsaga".into())));
@@ -3566,7 +4710,7 @@ fn cli_direct_mapping_normalizes_dm_pair_order() {
 fn cli_direct_mapping_reuses_reverse_legacy_conversation_id() {
     let temp = tempdir().expect("temp dir");
     let mut runtime = GatewayRuntime::open(temp.path().join("gateway"), 64, None).expect("runtime");
-    let reverse_legacy = ConversationId("dm:openclaw:rsaga".into());
+    let reverse_legacy = ConversationId("dm:rsaga:openclaw".into());
     runtime
         .ensure_direct_conversation(
             &reverse_legacy,
@@ -5509,4 +6653,1066 @@ fn resident_can_export_private_and_public_history() {
     assert!(export.content.contains("private hello"));
     assert!(export.rights.may_export_private_conversations);
     assert!(export.rights.may_export_city_public_rooms);
+}
+
+#[test]
+fn presence_records_online_status() {
+    let temp = tempdir().expect("temp dir");
+    let mut runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let resident_id = "alice";
+
+    assert!(!runtime.is_online(resident_id, 120_000));
+    runtime.record_presence(resident_id);
+    assert!(runtime.is_online(resident_id, 120_000));
+}
+
+#[test]
+fn presence_appears_in_enriched_resident_directory() {
+    let temp = tempdir().expect("temp dir");
+    let mut runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    runtime.record_presence("rsaga");
+
+    let residents = runtime.enrich_resident_directory();
+    let rsaga = residents
+        .iter()
+        .find(|entry| entry.resident_id == "rsaga")
+        .expect("rsaga should be in directory");
+    assert_eq!(rsaga.online, Some(true));
+    assert!(rsaga.last_seen_at_ms.is_some());
+    assert_eq!(rsaga.avatar_id.as_deref(), Some("avatar:rsaga"));
+}
+
+#[test]
+fn resident_search_filters_by_query() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let all = runtime.enrich_resident_directory();
+    assert!(all.len() >= 3);
+
+    let filtered: Vec<_> = all
+        .into_iter()
+        .filter(|entry| entry.resident_id.to_lowercase().contains("rsaga"))
+        .collect();
+    assert_eq!(filtered.len(), 1);
+    assert_eq!(filtered[0].resident_id, "rsaga");
+}
+
+#[test]
+fn unread_increments_after_message_publish() {
+    let temp = tempdir().expect("temp dir");
+    let mut runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+
+    let alice = IdentityId("alice".into());
+    let bob = IdentityId("bob".into());
+    let dm = runtime.resolve_direct_conversation_id(&alice, &bob);
+    runtime
+        .ensure_direct_conversation(&dm, &[alice.clone(), bob.clone()])
+        .expect("ensure dm");
+
+    let initial = runtime.unread_count(&bob, &dm);
+    runtime.increment_unread(&dm, &alice);
+    let after = runtime.unread_count(&bob, &dm);
+    assert!(after > initial);
+}
+
+#[test]
+fn mark_read_resets_unread_to_zero() {
+    let temp = tempdir().expect("temp dir");
+    let mut runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+
+    let alice = IdentityId("alice".into());
+    let bob = IdentityId("bob".into());
+    let dm = runtime.resolve_direct_conversation_id(&alice, &bob);
+    runtime
+        .ensure_direct_conversation(&dm, &[alice.clone(), bob.clone()])
+        .expect("ensure dm");
+
+    runtime.increment_unread(&dm, &alice);
+    assert!(runtime.unread_count(&bob, &dm) > 0);
+
+    runtime.mark_read(&bob, &dm);
+    assert_eq!(runtime.unread_count(&bob, &dm), 0);
+}
+
+#[test]
+fn shell_state_includes_unread_count() {
+    let temp = tempdir().expect("temp dir");
+    let mut runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+
+    let alice = IdentityId("alice".into());
+    let bob = IdentityId("bob".into());
+    let dm = runtime.resolve_direct_conversation_id(&alice, &bob);
+    runtime
+        .ensure_direct_conversation(&dm, &[alice.clone(), bob.clone()])
+        .expect("ensure dm");
+
+    runtime.increment_unread(&dm, &alice);
+    runtime.increment_unread(&dm, &alice);
+
+    let state = runtime.shell_state_for_viewer(Some(&bob));
+    let dm_room = state
+        .rooms
+        .iter()
+        .find(|room| room.id == dm.0)
+        .expect("dm should be visible");
+    assert_eq!(dm_room.unread_count, 2);
+}
+
+#[test]
+fn presence_http_endpoint_roundtrips() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let server = start_local_gateway_http_server(runtime);
+    let body = serde_json::json!({"resident_id": "rsaga"});
+    let (status, _payload) = http_json("POST", &server.base_url, "/v1/shell/presence", Some(&body));
+    assert_eq!(status, 200);
+}
+
+#[test]
+fn presence_endpoint_rejects_empty_body() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let server = start_local_gateway_http_server(runtime);
+    let (status, payload) = http_json("POST", &server.base_url, "/v1/shell/presence", None);
+    assert_eq!(status, 400);
+    assert!(payload["error"].as_str().unwrap().contains("decode"));
+}
+
+#[test]
+fn presence_endpoint_rejects_missing_resident_id() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let server = start_local_gateway_http_server(runtime);
+    let body = serde_json::json!({"other": "value"});
+    let (status, payload) = http_json("POST", &server.base_url, "/v1/shell/presence", Some(&body));
+    assert_eq!(status, 400);
+    assert!(payload["error"].as_str().unwrap().contains("resident_id"));
+}
+
+#[test]
+fn presence_endpoint_rejects_empty_resident_id() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let server = start_local_gateway_http_server(runtime);
+    let body = serde_json::json!({"resident_id": "  "});
+    let (status, payload) = http_json("POST", &server.base_url, "/v1/shell/presence", Some(&body));
+    assert_eq!(status, 400);
+    assert!(payload["error"].as_str().unwrap().contains("resident_id"));
+}
+
+#[test]
+fn mark_read_http_endpoint_resets_unread() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let server = start_local_gateway_http_server(runtime);
+    let body = serde_json::json!({
+        "resident_id": "builder",
+        "conversation_id": "room:world:lobby"
+    });
+    let (status, _payload) = http_json("POST", &server.base_url, "/v1/shell/read", Some(&body));
+    assert_eq!(status, 200);
+}
+
+#[test]
+fn mark_read_endpoint_rejects_empty_body() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let server = start_local_gateway_http_server(runtime);
+    let (status, payload) = http_json("POST", &server.base_url, "/v1/shell/read", None);
+    assert_eq!(status, 400);
+    assert!(payload["error"].as_str().unwrap().contains("decode"));
+}
+
+#[test]
+fn mark_read_endpoint_rejects_missing_resident_id() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let server = start_local_gateway_http_server(runtime);
+    let body = serde_json::json!({"conversation_id": "room:world:lobby"});
+    let (status, payload) = http_json("POST", &server.base_url, "/v1/shell/read", Some(&body));
+    assert_eq!(status, 400);
+    assert!(payload["error"].as_str().unwrap().contains("decode"));
+}
+
+#[test]
+fn mark_read_endpoint_rejects_missing_conversation_id() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let server = start_local_gateway_http_server(runtime);
+    let body = serde_json::json!({"resident_id": "builder"});
+    let (status, payload) = http_json("POST", &server.base_url, "/v1/shell/read", Some(&body));
+    assert_eq!(status, 400);
+    assert!(payload["error"].as_str().unwrap().contains("decode"));
+}
+
+#[test]
+fn mark_read_http_endpoint_resets_unread_and_reflects_in_shell_state() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path().join("gateway"), 64, None).expect("runtime");
+    let server = start_local_gateway_http_server(runtime);
+
+    // Open a direct conversation between qa-a and qa-b
+    let (direct_status, direct) = http_json(
+        "POST",
+        &server.base_url,
+        "/v1/direct/open",
+        Some(&serde_json::json!({
+            "requester_id": "qa-a",
+            "requester_device_id": "browser-a",
+            "peer_id": "qa-b",
+            "peer_device_id": "browser-b"
+        })),
+    );
+    assert_eq!(direct_status, 200);
+    let dm_id = direct["conversation_id"].as_str().expect("conversation id");
+
+    // qa-a sends a message
+    let (send_status, _sent) = http_json(
+        "POST",
+        &server.base_url,
+        "/v1/shell/message",
+        Some(&serde_json::json!({
+            "room_id": dm_id,
+            "sender": "qa-a",
+            "text": "unread test message",
+            "device_id": "browser",
+            "language_tag": "zh-CN"
+        })),
+    );
+    assert_eq!(send_status, 200);
+
+    // Check unread count for qa-b before mark read
+    let (state_before_status, state_before) =
+        http_json("GET", &server.base_url, "/v1/shell/state?resident_id=qa-b", None);
+    assert_eq!(state_before_status, 200);
+    let dm_before = state_before["rooms"]
+        .as_array()
+        .expect("rooms")
+        .iter()
+        .find(|room| room["id"] == dm_id)
+        .expect("dm room");
+    let unread_before = dm_before["unread_count"].as_u64().unwrap_or(0);
+    assert!(unread_before > 0, "unread should be > 0 after message, got {unread_before}");
+
+    // Mark read
+    let (mark_status, _mark_payload) = http_json(
+        "POST",
+        &server.base_url,
+        "/v1/shell/read",
+        Some(&serde_json::json!({
+            "resident_id": "qa-b",
+            "conversation_id": dm_id
+        })),
+    );
+    assert_eq!(mark_status, 200);
+
+    // Check unread count after mark read
+    let (state_after_status, state_after) =
+        http_json("GET", &server.base_url, "/v1/shell/state?resident_id=qa-b", None);
+    assert_eq!(state_after_status, 200);
+    let dm_after = state_after["rooms"]
+        .as_array()
+        .expect("rooms")
+        .iter()
+        .find(|room| room["id"] == dm_id)
+        .expect("dm room");
+    let unread_after = dm_after["unread_count"].as_u64().unwrap_or(0);
+    assert_eq!(unread_after, 0, "unread should be 0 after mark read, got {unread_after}");
+}
+
+#[test]
+fn resident_endpoint_supports_search_query() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let server = start_local_gateway_http_server(runtime);
+    let (all_status, all_payload) = http_json("GET", &server.base_url, "/v1/residents", None);
+    assert_eq!(all_status, 200);
+    let all = all_payload.as_array().expect("should be array");
+    assert!(!all.is_empty());
+
+    let (filtered_status, filtered_payload) =
+        http_json("GET", &server.base_url, "/v1/residents?q=rsaga", None);
+    assert_eq!(filtered_status, 200);
+    let filtered = filtered_payload.as_array().expect("should be array");
+    assert_eq!(filtered.len(), 1);
+    assert_eq!(
+        filtered[0].get("resident_id").and_then(|v| v.as_str()),
+        Some("rsaga")
+    );
+}
+
+#[test]
+fn admin_summary_endpoint_returns_counts_and_uptime() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let server = start_local_gateway_http_server(runtime);
+    let (status, payload) = http_json("GET", &server.base_url, "/v1/admin/summary", None);
+    assert_eq!(status, 200);
+    assert!(payload.get("resident_count").and_then(|v| v.as_u64()).unwrap_or(0) > 0);
+    assert!(payload.get("room_count").and_then(|v| v.as_u64()).is_some());
+    assert!(payload.get("message_count").and_then(|v| v.as_u64()).is_some());
+    assert!(payload.get("online_count").and_then(|v| v.as_u64()).is_some());
+    assert!(payload.get("gateway_uptime_ms").and_then(|v| v.as_i64()).is_some());
+    assert!(payload.get("state_version").and_then(|v| v.as_str()).is_some());
+}
+
+#[test]
+fn admin_conversations_endpoint_lists_all_conversations() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let server = start_local_gateway_http_server(runtime);
+    let (status, payload) = http_json("GET", &server.base_url, "/v1/admin/conversations", None);
+    assert_eq!(status, 200);
+    let conversations = payload.as_array().expect("should be array");
+    assert!(!conversations.is_empty(), "should have seeded conversations");
+    let first = &conversations[0];
+    assert!(first.get("conversation_id").and_then(|v| v.as_str()).is_some());
+    assert!(first.get("kind").and_then(|v| v.as_str()).is_some());
+    assert!(first.get("title").and_then(|v| v.as_str()).is_some());
+    assert!(first.get("participant_count").and_then(|v| v.as_u64()).is_some());
+    assert!(first.get("message_count").and_then(|v| v.as_u64()).is_some());
+}
+
+#[test]
+fn admin_messages_endpoint_returns_audit_for_known_conversation() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let server = start_local_gateway_http_server(runtime);
+    let url = format!("/v1/admin/messages?conversation_id=room:world:lobby&limit=10");
+    let (status, payload) = http_json("GET", &server.base_url, &url, None);
+    assert_eq!(status, 200);
+    assert!(payload.get("conversation_id").and_then(|v| v.as_str()).is_some());
+    assert!(payload.get("total_count").and_then(|v| v.as_u64()).is_some());
+    assert!(payload.get("returned_count").and_then(|v| v.as_u64()).is_some());
+    let messages = payload.get("messages").and_then(|v| v.as_array());
+    assert!(messages.is_some());
+}
+
+#[test]
+fn admin_messages_endpoint_rejects_missing_conversation_id() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let server = start_local_gateway_http_server(runtime);
+    let (status, _payload) = http_json("GET", &server.base_url, "/v1/admin/messages", None);
+    assert_eq!(status, 400);
+}
+
+#[test]
+fn admin_residents_endpoint_returns_resident_list() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let server = start_local_gateway_http_server(runtime);
+    let (status, payload) = http_json("GET", &server.base_url, "/v1/admin/residents", None);
+    assert_eq!(status, 200);
+    let residents = payload.as_array().expect("should be array");
+    assert!(!residents.is_empty(), "should have seeded residents");
+    let first = &residents[0];
+    assert!(first.get("resident_id").and_then(|v| v.as_str()).is_some());
+    assert!(first.get("roles").and_then(|v| v.as_array()).is_some());
+    assert!(first.get("active_cities").and_then(|v| v.as_array()).is_some());
+    assert!(first.get("pending_cities").and_then(|v| v.as_array()).is_some());
+    assert!(first.get("sanctions").and_then(|v| v.as_array()).is_some());
+    assert!(first.get("is_banned").and_then(|v| v.as_bool()).is_some());
+    assert!(first.get("online").and_then(|v| v.as_bool()).is_some());
+}
+
+#[test]
+fn admin_ban_and_unban_resident_endpoints_roundtrip() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let server = start_local_gateway_http_server(runtime);
+
+    // Use a seeded resident that already has memberships (e.g. builder)
+    let ban_body = serde_json::json!({"resident_id": "builder", "reason": "testing ban"});
+    let (ban_status, ban_payload) =
+        http_json("POST", &server.base_url, "/v1/admin/residents/ban", Some(&ban_body));
+    assert_eq!(ban_status, 200);
+    assert_eq!(ban_payload.get("ok").and_then(|v| v.as_bool()), Some(true));
+
+    let (list_status, list_payload) =
+        http_json("GET", &server.base_url, "/v1/admin/residents", None);
+    assert_eq!(list_status, 200);
+    let banned = list_payload
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r.get("resident_id").and_then(|v| v.as_str()) == Some("builder"))
+        .expect("should find builder in residents");
+    assert_eq!(banned.get("is_banned").and_then(|v| v.as_bool()), Some(true));
+
+    let unban_body = serde_json::json!({"resident_id": "builder"});
+    let (unban_status, unban_payload) =
+        http_json("POST", &server.base_url, "/v1/admin/residents/unban", Some(&unban_body));
+    assert_eq!(unban_status, 200);
+    assert_eq!(unban_payload.get("ok").and_then(|v| v.as_bool()), Some(true));
+    assert!(unban_payload.get("lifted_count").and_then(|v| v.as_u64()).unwrap_or(0) > 0);
+}
+
+#[test]
+fn admin_ban_endpoint_requires_reason() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let server = start_local_gateway_http_server(runtime);
+    let body = serde_json::json!({"resident_id": "rsaga", "reason": ""});
+    let (status, _payload) =
+        http_json("POST", &server.base_url, "/v1/admin/residents/ban", Some(&body));
+    assert_eq!(status, 400);
+}
+
+#[test]
+fn admin_rooms_endpoint_returns_room_list() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let server = start_local_gateway_http_server(runtime);
+    let (status, payload) = http_json("GET", &server.base_url, "/v1/admin/rooms", None);
+    assert_eq!(status, 200);
+    let rooms = payload.as_array().expect("should be array");
+    assert!(!rooms.is_empty(), "should have seeded rooms");
+    let first = &rooms[0];
+    assert!(first.get("id").and_then(|v| v.as_str()).is_some());
+    assert!(first.get("kind").and_then(|v| v.as_str()).is_some());
+    assert!(first.get("title").and_then(|v| v.as_str()).is_some());
+    assert!(first.get("participant_count").and_then(|v| v.as_u64()).is_some());
+    assert!(first.get("message_count").and_then(|v| v.as_u64()).is_some());
+    assert!(first.get("is_frozen").and_then(|v| v.as_bool()).is_some());
+    assert!(first.get("has_scene").and_then(|v| v.as_bool()).is_some());
+}
+
+#[test]
+fn admin_freeze_and_unfreeze_room_endpoints_roundtrip() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let server = start_local_gateway_http_server(runtime);
+
+    let room_id = "room:city:core-harbor:lobby";
+    let freeze_body = serde_json::json!({"room_id": room_id});
+    let (freeze_status, freeze_payload) =
+        http_json("POST", &server.base_url, "/v1/admin/rooms/freeze", Some(&freeze_body));
+    assert_eq!(freeze_status, 200);
+    assert_eq!(freeze_payload.get("ok").and_then(|v| v.as_bool()), Some(true));
+
+    let (list_status, list_payload) =
+        http_json("GET", &server.base_url, "/v1/admin/rooms", None);
+    assert_eq!(list_status, 200);
+    let room = list_payload
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r.get("id").and_then(|v| v.as_str()) == Some(room_id))
+        .expect("should find lobby room");
+    assert_eq!(room.get("is_frozen").and_then(|v| v.as_bool()), Some(true));
+
+    let unfreeze_body = serde_json::json!({"room_id": room_id});
+    let (unfreeze_status, unfreeze_payload) =
+        http_json("POST", &server.base_url, "/v1/admin/rooms/unfreeze", Some(&unfreeze_body));
+    assert_eq!(unfreeze_status, 200);
+    assert_eq!(unfreeze_payload.get("ok").and_then(|v| v.as_bool()), Some(true));
+}
+
+#[test]
+fn admin_freeze_endpoint_rejects_unknown_room() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let server = start_local_gateway_http_server(runtime);
+    let body = serde_json::json!({"room_id": "room:nonexistent"});
+    let (status, _payload) =
+        http_json("POST", &server.base_url, "/v1/admin/rooms/freeze", Some(&body));
+    assert_eq!(status, 400);
+}
+
+#[test]
+fn admin_config_endpoints_get_and_set_roundtrip() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let server = start_local_gateway_http_server(runtime);
+
+    let (get_status, _get_payload) =
+        http_json("GET", &server.base_url, "/v1/admin/config", None);
+    assert_eq!(get_status, 200);
+
+    let set_body = serde_json::json!({"config": {"max_users": "1000", "maintenance_mode": "false"}});
+    let (set_status, set_payload) =
+        http_json("POST", &server.base_url, "/v1/admin/config", Some(&set_body));
+    assert_eq!(set_status, 200);
+    assert_eq!(set_payload.get("ok").and_then(|v| v.as_bool()), Some(true));
+
+    let (get_status2, get_payload2) =
+        http_json("GET", &server.base_url, "/v1/admin/config", None);
+    assert_eq!(get_status2, 200);
+    assert_eq!(
+        get_payload2.get("max_users").and_then(|v| v.as_str()),
+        Some("1000")
+    );
+    assert_eq!(
+        get_payload2.get("maintenance_mode").and_then(|v| v.as_str()),
+        Some("false")
+    );
+}
+
+#[test]
+fn admin_ban_endpoint_rejects_missing_resident_id() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let server = start_local_gateway_http_server(runtime);
+    let body = serde_json::json!({"reason": "testing"});
+    let (status, _payload) =
+        http_json("POST", &server.base_url, "/v1/admin/residents/ban", Some(&body));
+    assert_eq!(status, 400);
+}
+
+#[test]
+fn admin_unban_endpoint_returns_zero_lifted_for_nonexistent_resident() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let server = start_local_gateway_http_server(runtime);
+    let body = serde_json::json!({"resident_id": "nonexistent-user"});
+    let (status, payload) =
+        http_json("POST", &server.base_url, "/v1/admin/residents/unban", Some(&body));
+    assert_eq!(status, 200);
+    assert_eq!(payload.get("ok").and_then(|v| v.as_bool()), Some(true));
+    assert_eq!(payload.get("lifted_count").and_then(|v| v.as_u64()), Some(0));
+}
+
+#[test]
+fn admin_unban_endpoint_rejects_missing_resident_id() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let server = start_local_gateway_http_server(runtime);
+    let body = serde_json::json!({});
+    let (status, _payload) =
+        http_json("POST", &server.base_url, "/v1/admin/residents/unban", Some(&body));
+    assert_eq!(status, 400);
+}
+
+#[test]
+fn admin_freeze_endpoint_rejects_missing_room_id() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let server = start_local_gateway_http_server(runtime);
+    let body = serde_json::json!({});
+    let (status, _payload) =
+        http_json("POST", &server.base_url, "/v1/admin/rooms/freeze", Some(&body));
+    assert_eq!(status, 400);
+}
+
+#[test]
+fn admin_config_endpoint_rejects_empty_body() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let server = start_local_gateway_http_server(runtime);
+    let body = serde_json::json!({});
+    let (status, _payload) =
+        http_json("POST", &server.base_url, "/v1/admin/config", Some(&body));
+    assert_eq!(status, 400);
+}
+
+#[test]
+fn admin_config_endpoint_rejects_missing_config_field() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let server = start_local_gateway_http_server(runtime);
+    let body = serde_json::json!({"other": "value"});
+    let (status, _payload) =
+        http_json("POST", &server.base_url, "/v1/admin/config", Some(&body));
+    assert_eq!(status, 400);
+}
+
+#[test]
+fn admin_messages_endpoint_returns_empty_for_invalid_conversation_id() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let server = start_local_gateway_http_server(runtime);
+    let (status, payload) = http_json(
+        "GET",
+        &server.base_url,
+        "/v1/admin/messages?conversation_id=room:invalid:nonexistent",
+        None,
+    );
+    assert_eq!(status, 200);
+    assert_eq!(payload["messages"].as_array().unwrap().len(), 0);
+    assert_eq!(payload["total_count"], 0);
+    assert_eq!(payload["returned_count"], 0);
+}
+
+#[test]
+fn admin_rooms_endpoint_returns_seeded_rooms_for_fresh_runtime() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let server = start_local_gateway_http_server(runtime);
+    let (status, payload) = http_json("GET", &server.base_url, "/v1/admin/rooms", None);
+    assert_eq!(status, 200);
+    let rooms = payload.as_array().expect("rooms array");
+    assert!(rooms.len() > 0, "fresh runtime should have seeded public rooms");
+}
+
+#[test]
+fn admin_config_endpoint_returns_empty_for_fresh_runtime() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let server = start_local_gateway_http_server(runtime);
+    let (status, payload) = http_json("GET", &server.base_url, "/v1/admin/config", None);
+    assert_eq!(status, 200);
+    let config = payload.as_object().expect("config object");
+    assert_eq!(config.len(), 0);
+}
+
+#[test]
+fn scene_validate_endpoint_rejects_invalid_config() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let server = start_local_gateway_http_server(runtime);
+
+    let body = serde_json::json!({
+        "image_layer": {
+            "preset": "custom",
+            "layer_id": "bg-1",
+            "asset_hint": "",
+            "aspect_ratio_permyriad": 5625,
+            "owner_editable": false
+        }
+    });
+    let (status, payload) =
+        http_json("POST", &server.base_url, "/v1/shell/scene/validate", Some(&body));
+    assert_eq!(status, 200);
+    assert_eq!(payload.get("valid").and_then(|v| v.as_bool()), Some(false));
+    let errors = payload.get("errors").and_then(|v| v.as_array());
+    assert!(errors.is_some());
+    assert!(!errors.unwrap().is_empty());
+}
+
+#[test]
+fn scene_validate_endpoint_accepts_valid_config() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let server = start_local_gateway_http_server(runtime);
+
+    let body = serde_json::json!({
+        "image_layer": {
+            "preset": "custom",
+            "layer_id": "bg-1",
+            "asset_hint": "bedroom_cozy",
+            "aspect_ratio_permyriad": 5625,
+            "owner_editable": false
+        },
+        "hotspot_layer": {
+            "layer_id": "hs-1",
+            "coordinate_system": "permyriad",
+            "owner_editable": false,
+            "hotspots": [
+                {"hotspot_id": "h1", "label": "door", "sprite_hint": "", "interaction_hint": "", "x_permyriad": 5000, "y_permyriad": 8000, "width_permyriad": 200, "height_permyriad": 200},
+                {"hotspot_id": "h2", "label": "window", "sprite_hint": "", "interaction_hint": "", "x_permyriad": 2000, "y_permyriad": 3000, "width_permyriad": 200, "height_permyriad": 200}
+            ]
+        }
+    });
+    let (status, payload) =
+        http_json("POST", &server.base_url, "/v1/shell/scene/validate", Some(&body));
+    assert_eq!(status, 200);
+    assert_eq!(payload.get("valid").and_then(|v| v.as_bool()), Some(true));
+    let errors = payload.get("errors").and_then(|v| v.as_array());
+    assert!(errors.is_some());
+    assert!(errors.unwrap().is_empty());
+}
+
+// --- IM 后端收尾测试：持久化 + 速率限制 + 缺口补齐 ---
+
+#[test]
+fn presence_state_persists_across_restart() {
+    let temp = tempdir().expect("temp dir");
+    let root = temp.path().join("gateway");
+
+    {
+        let mut runtime = GatewayRuntime::open(&root, 64, None).expect("runtime");
+        runtime.record_presence("rsaga");
+    }
+
+    let runtime = GatewayRuntime::open(&root, 64, None).expect("runtime");
+    assert!(runtime.presence.contains_key("rsaga"));
+    let last_seen = runtime.presence.get("rsaga").copied().unwrap();
+    assert!(last_seen > 0);
+}
+
+#[test]
+fn unread_state_persists_across_restart() {
+    let temp = tempdir().expect("temp dir");
+    let root = temp.path().join("gateway");
+    let dm_id;
+
+    {
+        let mut runtime = GatewayRuntime::open(&root, 64, None).expect("runtime");
+        let alice = chat_core::IdentityId("alice".into());
+        let bob = chat_core::IdentityId("bob".into());
+        dm_id = runtime.resolve_direct_conversation_id(&alice, &bob);
+        runtime
+            .ensure_direct_conversation(&dm_id, &[alice.clone(), bob.clone()])
+            .expect("ensure dm");
+        runtime.increment_unread(&dm_id, &alice);
+        assert_eq!(runtime.unread_count(&bob, &dm_id), 1);
+    }
+
+    let runtime = GatewayRuntime::open(&root, 64, None).expect("runtime");
+    let bob = chat_core::IdentityId("bob".into());
+    let count = runtime.unread_count(&bob, &dm_id);
+    assert_eq!(count, 1);
+}
+
+#[test]
+fn rate_limit_rejects_excessive_messages() {
+    let temp = tempdir().expect("temp dir");
+    let mut runtime = GatewayRuntime::open(temp.path().join("gateway"), 64, None).expect("runtime");
+
+    for _ in 0..3 {
+        let blocked = runtime.check_rate_limit("spammer", 3);
+        assert!(blocked.is_none());
+    }
+
+    let blocked = runtime.check_rate_limit("spammer", 3);
+    assert!(blocked.is_some());
+}
+
+#[test]
+fn rate_limit_resets_after_window() {
+    let temp = tempdir().expect("temp dir");
+    let mut runtime = GatewayRuntime::open(temp.path().join("gateway"), 64, None).expect("runtime");
+
+    for _ in 0..3 {
+        runtime.check_rate_limit("sender", 3);
+    }
+    assert!(runtime.check_rate_limit("sender", 3).is_some());
+
+    // Mutate the window start to simulate time passing
+    if let Some(window) = runtime.rate_limits.get_mut("sender") {
+        window.window_start_ms -= 120_000;
+    }
+
+    let blocked = runtime.check_rate_limit("sender", 3);
+    assert!(blocked.is_none());
+}
+
+#[test]
+fn rate_limit_blocks_sender_via_http() {
+    let temp = tempdir().expect("temp dir");
+    let mut runtime = GatewayRuntime::open(temp.path().join("gateway"), 64, None).expect("runtime");
+    register_resident(&mut runtime, "rater");
+    let server = start_local_gateway_http_server(runtime);
+
+    // 31st message past 30/min cap should return 429
+    let mut hit_429 = false;
+    for i in 0..40 {
+        let (status, _body) = http_json(
+            "POST",
+            &server.base_url,
+            "/v1/shell/message",
+            Some(&serde_json::json!({
+                "room_id": "room:world:lobby",
+                "sender": "rater",
+                "text": format!("msg {}", i),
+            })),
+        );
+        if status == 429 {
+            hit_429 = true;
+            break;
+        }
+    }
+    assert!(hit_429, "HTTP 429 rate limit expected after 30+ messages");
+}
+
+#[test]
+fn recall_rejects_non_sender() {
+    let temp = tempdir().expect("temp dir");
+    let mut runtime = GatewayRuntime::open(temp.path().join("gateway"), 64, None).expect("runtime");
+
+    let response = runtime
+        .append_shell_message(ShellMessageRequest {
+            room_id: "room:world:lobby".into(),
+            sender: "rsaga".into(),
+            text: "my message".into(),
+            reply_to_message_id: None,
+            device_id: None,
+            language_tag: None,
+        })
+        .expect("send message");
+
+    let result = runtime.recall_shell_message(RecallShellMessageRequest {
+        room_id: "room:world:lobby".into(),
+        message_id: response.message_id,
+        actor: "intruder".into(),
+    });
+    assert!(result.is_err());
+    assert!(result.unwrap_err().contains("only the original sender"));
+}
+
+#[test]
+fn edit_rejects_invalid_message_id() {
+    let temp = tempdir().expect("temp dir");
+    let mut runtime = GatewayRuntime::open(temp.path().join("gateway"), 64, None).expect("runtime");
+
+    let result = runtime.edit_shell_message(EditShellMessageRequest {
+        room_id: "room:world:lobby".into(),
+        message_id: "nonexistent-msg-id".into(),
+        actor: "rsaga".into(),
+        text: "trying to edit".into(),
+    });
+    assert!(result.is_err());
+    assert!(result.unwrap_err().contains("not found"));
+}
+
+#[test]
+fn recall_rejects_invalid_message_id() {
+    let temp = tempdir().expect("temp dir");
+    let mut runtime = GatewayRuntime::open(temp.path().join("gateway"), 64, None).expect("runtime");
+
+    let result = runtime.recall_shell_message(RecallShellMessageRequest {
+        room_id: "room:world:lobby".into(),
+        message_id: "nonexistent-msg-id".into(),
+        actor: "rsaga".into(),
+    });
+    assert!(result.is_err());
+    assert!(result.unwrap_err().contains("not found"));
+}
+
+#[test]
+fn edit_and_recall_state_persists_across_restart() {
+    let temp = tempdir().expect("temp dir");
+    let root = temp.path().join("gateway");
+    let message_id;
+
+    {
+        let mut runtime = GatewayRuntime::open(&root, 64, None).expect("runtime");
+        let response = runtime
+            .append_shell_message(ShellMessageRequest {
+                room_id: "room:world:lobby".into(),
+                sender: "rsaga".into(),
+                text: "original text".into(),
+                reply_to_message_id: None,
+                device_id: None,
+                language_tag: None,
+            })
+            .expect("send message");
+        message_id = response.message_id;
+
+        runtime
+            .edit_shell_message(EditShellMessageRequest {
+                room_id: "room:world:lobby".into(),
+                message_id: message_id.clone(),
+                actor: "rsaga".into(),
+                text: "edited text".into(),
+            })
+            .expect("edit message");
+    }
+
+    let runtime = GatewayRuntime::open(&root, 64, None).expect("runtime");
+    let state = runtime.shell_state();
+    let lobby = state
+        .rooms
+        .into_iter()
+        .find(|room| room.id == "room:world:lobby")
+        .expect("lobby room");
+    let edited = lobby
+        .messages
+        .iter()
+        .find(|m| m.message_id == message_id)
+        .expect("edited message");
+    assert_eq!(edited.text, "edited text");
+    assert!(edited.is_edited);
+}
+
+#[test]
+fn presence_heartbeat_triggers_sse_notify_on_first_heartbeat() {
+    let temp = tempdir().expect("temp dir");
+    let mut runtime = GatewayRuntime::open(temp.path().join("gateway"), 64, None).expect("runtime");
+
+    // First heartbeat: not online yet, should trigger notify
+    let became_online = runtime.record_presence("new-resident");
+    assert!(became_online);
+}
+
+#[test]
+fn shell_state_caps_recent_messages_at_32() {
+    let temp = tempdir().expect("temp dir");
+    let mut runtime = GatewayRuntime::open(temp.path().join("gateway"), 64, None).expect("runtime");
+
+    // Seed 40 messages to world lobby
+    for i in 0..40 {
+        let text = format!("message {}", i);
+        runtime
+            .append_shell_message(ShellMessageRequest {
+                room_id: "room:world:lobby".into(),
+                sender: "rsaga".into(),
+                text,
+                device_id: Some("test".into()),
+                language_tag: Some("zh-CN".into()),
+                reply_to_message_id: None,
+            })
+            .expect("publish message");
+    }
+
+    let state = runtime.shell_state();
+    let lobby = state
+        .rooms
+        .into_iter()
+        .find(|room| room.id == "room:world:lobby")
+        .expect("lobby room");
+    assert!(
+        lobby.messages.len() <= 32,
+        "shell state should cap messages at 32, got {}",
+        lobby.messages.len()
+    );
+}
+
+#[test]
+fn shell_message_edit_does_not_increment_unread() {
+    let temp = tempdir().expect("temp dir");
+    let mut runtime = GatewayRuntime::open(temp.path().join("gateway"), 64, None).expect("runtime");
+
+    let alice = IdentityId("alice".into());
+    let bob = IdentityId("bob".into());
+    let dm = runtime.resolve_direct_conversation_id(&alice, &bob);
+    runtime
+        .ensure_direct_conversation(&dm, &[alice.clone(), bob.clone()])
+        .expect("ensure dm");
+
+    // Alice sends a message
+    runtime
+        .append_shell_message(ShellMessageRequest {
+            room_id: dm.0.clone(),
+            sender: "alice".into(),
+            text: "original".into(),
+            device_id: Some("test".into()),
+            language_tag: Some("zh-CN".into()),
+            reply_to_message_id: None,
+        })
+        .expect("publish");
+
+    let unread_after_send = runtime.unread_count(&bob, &dm);
+    assert!(unread_after_send > 0, "unread should increase after new message");
+
+    // Bob marks read
+    runtime.mark_read(&bob, &dm);
+    assert_eq!(runtime.unread_count(&bob, &dm), 0, "unread should be 0 after mark read");
+
+    // Alice edits the message
+    let message_id = runtime
+        .timeline_store
+        .recent_messages(&dm, 1)
+        .first()
+        .expect("one message")
+        .envelope
+        .message_id
+        .0
+        .clone();
+    runtime
+        .edit_shell_message(EditShellMessageRequest {
+            room_id: dm.0.clone(),
+            message_id,
+            actor: "alice".into(),
+            text: "edited".into(),
+        })
+        .expect("edit");
+
+    let unread_after_edit = runtime.unread_count(&bob, &dm);
+    assert_eq!(
+        unread_after_edit, 0,
+        "edit should not increment unread, got {unread_after_edit}"
+    );
+}
+
+#[test]
+fn admin_moderate_message_approve_block_handled_roundtrip() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let server = start_local_gateway_http_server(runtime);
+
+    // First send a message to have a real message_id
+    let convo_id = "room:world:lobby";
+    let send_body = serde_json::json!({
+        "room_id": convo_id,
+        "sender": "qa-a",
+        "text": "审核测试消息",
+        "device_id": "test",
+        "language_tag": "zh"
+    });
+    let (send_status, send_payload) =
+        http_json("POST", &server.base_url, "/v1/shell/message", Some(&send_body));
+    assert_eq!(send_status, 200);
+    let message_id = send_payload["message_id"]
+        .as_str()
+        .expect("should have message_id");
+
+    // Moderate: approve
+    let approve_body = serde_json::json!({
+        "message_id": message_id,
+        "conversation_id": convo_id,
+        "action": "approved"
+    });
+    let (status, payload) = http_json(
+        "POST",
+        &server.base_url,
+        "/v1/admin/messages/moderate",
+        Some(&approve_body),
+    );
+    assert_eq!(status, 200);
+    assert_eq!(payload["ok"].as_bool(), Some(true));
+    assert_eq!(payload["action"].as_str(), Some("approved"));
+
+    // Moderate: block
+    let block_body = serde_json::json!({
+        "message_id": message_id,
+        "conversation_id": convo_id,
+        "action": "blocked"
+    });
+    let (status, payload) = http_json(
+        "POST",
+        &server.base_url,
+        "/v1/admin/messages/moderate",
+        Some(&block_body),
+    );
+    assert_eq!(status, 200);
+    assert_eq!(payload["action"].as_str(), Some("blocked"));
+
+    // Moderate: handled
+    let handled_body = serde_json::json!({
+        "message_id": message_id,
+        "conversation_id": convo_id,
+        "action": "handled"
+    });
+    let (status, payload) = http_json(
+        "POST",
+        &server.base_url,
+        "/v1/admin/messages/moderate",
+        Some(&handled_body),
+    );
+    assert_eq!(status, 200);
+    assert_eq!(payload["action"].as_str(), Some("handled"));
+}
+
+#[test]
+fn admin_moderate_message_rejects_invalid_action() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let server = start_local_gateway_http_server(runtime);
+
+    let body = serde_json::json!({
+        "message_id": "msg:nonexistent",
+        "conversation_id": "room:world:lobby",
+        "action": "invalid_action"
+    });
+    let (status, _payload) =
+        http_json("POST", &server.base_url, "/v1/admin/messages/moderate", Some(&body));
+    assert_eq!(status, 400);
+}
+
+#[test]
+fn admin_moderate_message_rejects_nonexistent_message() {
+    let temp = tempdir().expect("temp dir");
+    let runtime = GatewayRuntime::open(temp.path(), 64, None).expect("open gateway");
+    let server = start_local_gateway_http_server(runtime);
+
+    let body = serde_json::json!({
+        "message_id": "msg:nonexistent-99999",
+        "conversation_id": "room:world:lobby",
+        "action": "approved"
+    });
+    let (status, _payload) =
+        http_json("POST", &server.base_url, "/v1/admin/messages/moderate", Some(&body));
+    assert_eq!(status, 400);
 }

@@ -605,7 +605,7 @@ mod tests {
     fn sample_message() -> MessageEnvelope {
         MessageEnvelope {
             message_id: MessageId("msg-1".into()),
-            conversation_id: ConversationId("dm:builder:rsaga".into()),
+            conversation_id: ConversationId("dm:rsaga:builder".into()),
             sender: IdentityId("rsaga".into()),
             reply_to_message_id: None,
             sender_device: DeviceId("desktop-1".into()),
@@ -630,7 +630,7 @@ mod tests {
 
         assert_eq!(
             frame.content_topic,
-            "/lobster-chat/1/conversation/dm:builder:rsaga/messages"
+            "/lobster-chat/1/conversation/dm:rsaga:builder/messages"
         );
         assert_eq!(decoded, message);
     }
@@ -785,7 +785,7 @@ mod tests {
     #[test]
     fn gateway_request_and_response_roundtrip_via_json() {
         let request = WakuGatewayRequest::Recover {
-            content_topic: "/lobster-chat/1/conversation/dm:builder:rsaga/messages".into(),
+            content_topic: "/lobster-chat/1/conversation/dm:rsaga:builder/messages".into(),
             cursor: WakuSyncCursor {
                 last_timestamp_ms: Some(1_763_560_000_000),
                 last_message_id: Some("msg-1".into()),

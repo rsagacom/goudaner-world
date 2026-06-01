@@ -10,9 +10,9 @@ use chat_core::{
     CityMembership, CityPermission, CityProfile, CityRetentionPolicy, CityRole, ClientProfile,
     Conversation, ConversationId, ConversationKind, ConversationScope, DeviceId, FederationPolicy,
     IdentityId, MembershipState, MessageBody, MessageEnvelope, MessageId, PayloadType,
-    PixelAvatarProfile, RelayBudgetHint, ResidentExportRights, ResidentPortability, SceneLandmark,
-    SceneMetadata, SceneRenderStyle, SceneScope, WorldId, WorldProfile,
-    canonical_direct_conversation_id,
+    PixelAvatarProfile, RelayBudgetHint, ResidentExportRights, ResidentPortability, SceneHotspot,
+    SceneHotspotLayer, SceneImageLayer, SceneLandmark, SceneMetadata, SceneRenderStyle, SceneScope,
+    WorldId, WorldProfile, canonical_direct_conversation_id,
 };
 use chat_storage::{ArchiveStore, FileTimelineStore, TimelineStore, atomic_write_file};
 use crypto_mls::{MlsGroupState, MlsMember, SecureSessionManager, SkeletonSecureSessionManager};

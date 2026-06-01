@@ -5,7 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>龙虾聊天 · 世界入口</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="./styles.world-entry.css?v=20260507-bg-png256-v1" />
+    <link rel="stylesheet" href="./styles.world-entry.css?v=20260525-h5-shell-fix-v2" />
+    <script>
+      (function() {
+        const applyTimeOfDay = function() {
+          const hour = new Date().getHours();
+          if (document.body) {
+            document.body.dataset.timeOfDay = (hour >= 6 && hour < 18) ? "day" : "night";
+          }
+        };
+        if (document.body) {
+          applyTimeOfDay();
+        } else {
+          document.addEventListener("DOMContentLoaded", applyTimeOfDay, { once: true });
+        }
+      })();
+    </script>
   </head>
   <body
     data-shell-page="world-entry"
@@ -91,6 +106,6 @@
       </main>
     </div>
 
-    <script type="module" src="./app.js?v=20260501-contract-v1"></script>
+    <script type="module" src="./app.js?v=20260525-h5-shell-fix-v2"></script>
   </body>
 </html>

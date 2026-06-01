@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>龙虾聊天 · 世界广场</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="./styles.world-square.css?v=20260514-rail-stage-v1" />
+    <link rel="stylesheet" href="./styles.world-square.css?v=20260525-h5-shell-fix-v2" />
   </head>
   <body data-shell-page="world-square" data-shell-variant="world-square-readonly" data-sfc-theme="city">
     <div class="world-square-shell">
@@ -23,6 +23,14 @@
 
       <aside class="world-square-rail" data-shell-column="rooms" aria-label="站点导航">
         <div class="world-square-rail-title">导航</div>
+        <input
+          id="world-square-search"
+          class="world-square-rail-search"
+          type="search"
+          placeholder="搜索居民、房间或最近消息"
+          autocomplete="off"
+          aria-label="搜索居民ID"
+        />
         <div class="rail-actions">
           <a href="./creative.html" class="rail-item">
             <span class="rail-item-label">住宅</span>
@@ -87,9 +95,20 @@
           }
         });
 
-        const preloadAsset = isDay
-          ? "./assets/pixel/concepts/world-square-concept-20260428-day-draft-256.png"
-          : "./assets/pixel/concepts/world-square-concept-20260427-256.png";
+        const searchInput = document.getElementById("world-square-search");
+        if (searchInput) {
+          searchInput.addEventListener("input", (event) => {
+            const query = event.target.value.trim().toLowerCase();
+            const items = document.querySelectorAll(".world-square-rail .rail-item");
+            for (const item of items) {
+              const label = item.textContent.toLowerCase();
+              item.style.display = label.includes(query) ? "" : "none";
+            }
+          });
+        }
+
+        /* 白天素材暂缺优质版本，全天使用夜晚图。后续替换白天素材后恢复 isDay 分支即可。 */
+        const preloadAsset = "./assets/pixel/concepts/world-square-concept-20260427-256.png";
 
         const link = document.createElement("link");
         link.rel = "preload";

@@ -44,8 +44,14 @@ impl GatewayRuntime {
     }
 
     pub(crate) fn publish_message(&mut self, message: MessageEnvelope) -> Result<(), String> {
+        let conversation_id = message.conversation_id.clone();
+        let sender = message.sender.clone();
         let frame = transport_waku::WakuFrameCodec::encode(&message)?;
-        self.publish_frame_to_transport(frame)
+        let result = self.publish_frame_to_transport(frame);
+        if result.is_ok() {
+            self.increment_unread(&conversation_id, &sender);
+        }
+        result
     }
 
     pub(crate) fn set_subscriptions(&mut self, subscriptions: Vec<TopicSubscription>) {

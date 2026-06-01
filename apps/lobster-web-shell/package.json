@@ -6,9 +6,11 @@
   "description": "Static web shell plus OSS-backed pixel scene prototype for lobster-chat.",
   "license": "UNLICENSED",
   "scripts": {
-    "test": "npm run test:unit && npm run test:layout",
+    "test": "npm run test:unit && npm run test:layout && npm run test:realness",
     "test:unit": "node --test test/*.test.mjs",
-    "test:layout": "node verify-scene-layout.mjs"
+    "test:layout": "node verify-scene-layout.mjs",
+    "test:realness": "node verify-frontend-realness.mjs",
+    "smoke:dual-browser": "node ../../scripts/smoke-web-dual-browser.mjs"
   },
   "dependencies": {
     "@chenglou/pretext": "^0.0.7",

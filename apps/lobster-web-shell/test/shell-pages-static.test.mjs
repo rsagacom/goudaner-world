@@ -27,9 +27,9 @@ test("hub page is now main-city group chat page with canvas and timeline", async
   assert.match(html, /id="room-stage-canvas"/);
   assert.match(html, /id="timeline"/);
   assert.match(html, /id="composer"/);
-  assert.match(html, /styles\.css\?v=20260514-rail-stage-v1/);
-  assert.match(html, /styles\.pixel-map\.css\?v=20260514-rail-stage-v1/);
-  assert.match(html, /app\.js\?v=20260501-contract-v1/);
+  assert.match(html, /styles\.css\?v=20260525-h5-shell-fix-v2/);
+  assert.match(html, /styles\.pixel-map\.css\?v=20260525-h5-shell-fix-v2/);
+  assert.match(html, /app\.js\?v=20260525-h5-shell-fix-v2/);
   assert.match(html, /data-symbol-trigger/);
   assert.match(html, /composer-symbol-category/);
   assert.match(html, /高兴/);
@@ -51,15 +51,20 @@ test("creative page is the residential pixel room entry", async () => {
   const html = await readShellPage("creative.html");
 
   assert.match(html, /<title>龙虾聊天 · 住宅<\/title>/);
+  assert.match(html, /data-shell-page="user"/);
   assert.match(html, /data-shell-variant="creative-terminal"/);
+  assert.match(html, /data-default-shell-mode="user"/);
   assert.match(html, /data-default-room-id="dm:rsaga:builder"/);
   assert.match(html, /href="\.\/creative\.html" class="rail-item is-active" aria-current="page"/);
   assert.match(html, /href="\.\/index\.html"/);
   assert.match(html, /href="\.\/unified\.html"/);
   assert.match(html, /class="scene-hotspot scene-hotspot--stairs"/);
   assert.match(html, /href="\.\/index\.html"[\s\S]*楼梯/);
-  assert.match(html, /styles\.pixel-map\.css\?v=20260514-rail-stage-v1/);
-  assert.match(html, /app\.js\?v=20260501-contract-v1/);
+  assert.match(html, /<div class="creative-rail-divider">居民<\/div>/);
+  assert.match(html, /头像是居民房间入口，点击后确认进入对方房间私聊。/);
+  assert.match(html, /styles\.creative\.css\?v=20260525-h5-shell-fix-v2/);
+  assert.match(html, /styles\.pixel-map\.css\?v=20260525-h5-shell-fix-v2/);
+  assert.match(html, /app\.js\?v=20260525-h5-shell-fix-v2/);
   assert.match(html, /data-symbol-trigger/);
   assert.match(html, /composer-symbol-category/);
   assert.match(html, /卖萌/);
@@ -72,7 +77,7 @@ test("admin page has collapsible management navigation and tool groups", async (
   const html = await readShellPage("admin.html");
 
   assert.match(html, /<title>龙虾聊天 · 管理后台<\/title>/);
-  assert.match(html, /href="\.\/styles\.css\?v=20260511-admin-std-v1"/);
+  assert.match(html, /href="\.\/styles\.css\?v=20260525-h5-shell-fix-v2"/);
   assert.match(html, /管理后台/);
 
   // 左侧是可收起管理目录，仍保留会话队列作为首个日常入口。
@@ -202,16 +207,14 @@ test("admin page default summary is not empty and updates on category switch", a
   assert.match(html, /switchCategory\("session"\)/);
   assert.match(html, /function renderSummary\(category\)/);
   assert.match(html, /const ACTION_CATALOG = \{/);
-  assert.match(html, /session:\s*\{\s*desc:\s*"可导出当前会话或全部历史记录。"/);
-
   // 切换每个 data-admin-category 后摘要更新：switchCategory 调用 renderSummary(category)
   assert.match(html, /renderSummary\(category\)/);
   for (const cat of ["session", "resident", "room", "safety", "notice", "world", "system"]) {
     assert.match(html, new RegExp(`${cat}:\\s*\\{`));
   }
 
-  // renderSummary 不再展示 API 长串；desc 和 primaryReason 用 textContent
-  assert.match(html, /descEl\.textContent\s*=\s*catalog\.desc/);
+  // renderSummary 不再展示分类描述（desc 已移除）；primaryReason 用 textContent
+  assert.doesNotMatch(html, /descEl\.textContent\s*=\s*catalog\.desc/);
   assert.match(html, /reasonValue\.textContent\s*=\s*reasonText/);
   assert.doesNotMatch(html, /api:/);
   assert.doesNotMatch(html, /item\.api/);
@@ -491,8 +494,8 @@ test("unified page is world-entry metro station with pixel scene and hotspots", 
   assert.match(html, /data-shell-variant="metro-station"/);
   assert.match(html, /data-default-shell-mode="unified"/);
   assert.match(html, /data-sfc-theme="city"/);
-  assert.match(html, /href="\.\/styles\.world-entry\.css\?v=20260507-bg-png256-v1/);
-  assert.match(html, /app\.js\?v=20260501-contract-v1/);
+  assert.match(html, /href="\.\/styles\.world-entry\.css\?v=20260525-h5-shell-fix-v2/);
+  assert.match(html, /app\.js\?v=20260525-h5-shell-fix-v2/);
   assert.match(html, /href="\.\/creative\.html"/);
   assert.match(html, /href="\.\/index\.html"/);
   assert.match(html, /href="\.\/world-square\.html"/);
@@ -521,14 +524,14 @@ test("world-square page is a readonly public square entry", async () => {
   assert.match(html, /href="\.\/index\.html"/);
   assert.match(css, /world-square-concept-20260427-256\.png/);
   assert.match(css, /世界广场/);
-  assert.match(html, /styles\.world-square\.css\?v=20260514-rail-stage-v1/);
+  assert.match(html, /styles\.world-square\.css\?v=20260525-h5-shell-fix-v2/);
   assert.match(html, /dataset\.timeOfDay/);
   assert.match(html, /\/v1\/world-square/);
   assert.match(html, /textContent/);
   assert.doesNotMatch(html, /innerHTML/);
-  // Day runtime uses real asset; no overlay/filter/brightness/mix-blend-mode fake.
-  assert.match(html, /world-square-concept-20260428-day-draft-256\.png/);
-  assert.match(css, /world-square-concept-20260428-day-draft-256\.png/);
+  // Day asset uses the same geometry as the night scene; do not preload the old pale draft.
+  assert.doesNotMatch(html, /preloadAsset.*world-square-concept-20260428-day-draft-256\.png/);
+  assert.match(css, /world-square-concept-day-256\.png/);
   assert.doesNotMatch(css, /body\[data-time-of-day="day"\]\s+\.world-square-scene::after/);
   assert.match(html, /world-square-readonly-grid/);
   assert.match(html, /<details class="world-square-card world-square-card--compact" aria-label="世界广场说明">/);
@@ -604,8 +607,12 @@ test("pixel scene backgrounds use web-optimized runtime assets", async () => {
 
   assert.match(css, /hub-main-city-scene-v1-256\.png/);
   assert.match(css, /hub-main-city-scene-v1-mobile-256\.png/);
+  assert.match(css, /hub-main-city-scene-v1-day-256\.png/);
+  assert.match(css, /hub-main-city-scene-v1-mobile-day-256\.png/);
   assert.match(css, /creative-room-scene-v2-256\.png/);
   assert.match(css, /creative-room-scene-v2-mobile-256\.png/);
+  assert.match(css, /creative-room-scene-v2-day-256\.png/);
+  assert.match(css, /creative-room-scene-v2-mobile-day-256\.png/);
   assert.doesNotMatch(css, /hub-city-map\.avif/);
   assert.doesNotMatch(css, /creative-room-map\.avif/);
   assert.match(css, /--scene-z-hotspot-clear/);
@@ -613,20 +620,24 @@ test("pixel scene backgrounds use web-optimized runtime assets", async () => {
   assert.doesNotMatch(css, /creative-room-scene-v2\.png/);
   assert.match(worldCss, /world-metro-station-scene-v1-256\.png/);
   assert.match(worldCss, /world-metro-station-scene-v1-mobile-256\.png/);
+  assert.match(worldCss, /world-metro-station-scene-v1-day-256\.png/);
+  assert.match(worldCss, /world-metro-station-scene-v1-mobile-day-256\.png/);
   assert.match(worldCss, /--world-z-hotspot-clear/);
   assert.doesNotMatch(worldCss, /world-entry-scene-v1\.(?:png|avif)/);
   assert.doesNotMatch(worldCss, /world-metro-station-scene-v1\.png/);
 
-  // Brightened day-draft assets washed out the pixel art; keep original composed scenes until real day scenes exist.
+  // Old brightened AVIF drafts washed out the pixel art; runtime uses geometry-matched PNG day assets.
   assert.doesNotMatch(css, /hub-main-city-scene-v1-day-draft\.avif/);
   assert.doesNotMatch(css, /creative-room-scene-v2-day-draft\.avif/);
   assert.doesNotMatch(worldCss, /world-metro-station-scene-v1-day-draft\.avif/);
   // world-square uses real day/night assets via body[data-time-of-day], not overlay.
-  assert.match(squareCss, /world-square-concept-20260428-day-draft-256\.png/);
+  assert.match(squareCss, /world-square-concept-day-256\.png/);
+  assert.doesNotMatch(squareCss, /world-square-concept-20260428-day-draft-256\.png/);
 });
 
-test("pixel scene hotspot labels stay hidden until hover or focus, including clear mode", async () => {
+test("pixel scene hotspot labels reveal near pointer and from blank-scene click", async () => {
   const css = await readShellModule("styles.pixel-map.css");
+  const source = await readShellModule("shell-scene-runtime.js");
 
   assert.match(
     css,
@@ -636,6 +647,21 @@ test("pixel scene hotspot labels stay hidden until hover or focus, including cle
     css,
     /body\.scene-clear-mode\[data-shell-page="hub"\]\[data-shell-variant="public-square"\] \.scene-hotspot:hover span,[\s\S]*body\.scene-clear-mode\[data-shell-variant="creative-terminal"\] \.scene-hotspot\[aria-expanded="true"\] span\s*\{\s*opacity:\s*1 !important;/,
   );
+  assert.match(
+    css,
+    /body\[data-shell-variant="creative-terminal"\] \.scene-hotspot\[aria-expanded="true"\]:not\(:hover\):not\(:focus-visible\) span\s*\{[\s\S]*?visibility:\s*hidden !important;/,
+  );
+  assert.match(
+    css,
+    /body\.scene-clear-mode\[data-shell-variant="creative-terminal"\] \.scene-hotspot span\s*\{[\s\S]*?opacity:\s*1 !important;[\s\S]*?visibility:\s*visible !important;/,
+  );
+  assert.match(css, /\.scene-hotspot\.is-near-pointer span/);
+  assert.match(css, /body\.scene-hotspot-labels-visible\[data-shell-variant="creative-terminal"\] \.scene-hotspot span/);
+  assert.match(source, /let hotspotLabelsVisible = false/);
+  assert.match(source, /let labelTimer = null/);
+  assert.match(source, /function setHotspotLabelsVisible\(visible/);
+  assert.match(source, /setTimeout\(\(\) => setHotspotLabelsVisible\(false\), autoHideMs\)/);
+  assert.match(source, /setHotspotLabelsVisible\(true, \{ autoHideMs: 2400 \}\);[\s\S]*?return;/);
 });
 
 test("world-entry hotspot css follows the metro contract", async () => {
@@ -652,11 +678,11 @@ test("world-entry hotspot css follows the metro contract", async () => {
 });
 
 test("scene hotspot logic supports world-entry stages", async () => {
-  const source = await readShellModule("app.js");
+  const source = await readShellModule("shell-scene-runtime.js");
 
   assert.match(source, /world-entry-stage/);
-  assert.match(source, /sceneClearRestoreEl\?\.addEventListener/);
-  assert.match(source, /function escapeHtml/);
+  assert.match(source, /restoreEl\?\.addEventListener/);
+  assert.match(source, /export function initSceneRuntime/);
 });
 
 test("world-entry runtime preserves the metro entry title", async () => {
@@ -728,9 +754,11 @@ test("gateway send clears pending echo only after successful refresh", async () 
 
 test("gateway render hides pending echo once committed copy is present", async () => {
   const source = await readShellModule("app.js");
+  const messageStateSource = await readShellModule("shell-message-state.js");
 
   assert.match(source, /function visiblePendingEchoesForRoom\(room\) \{/);
-  assert.match(source, /messageMatchesPendingEcho\(message, pending\)/);
+  assert.match(source, /visiblePendingEchoesForRoomData\(room, pendingEchoesForRoom\(room\?\.id\)\)/);
+  assert.match(messageStateSource, /messageMatchesPendingEcho\(message, pending\)/);
   assert.match(source, /const pending = visiblePendingEchoesForRoom\(room\);/);
   assert.doesNotMatch(source, /const pending = pendingEchoesForRoom\(room\.id\);/);
 });
@@ -753,12 +781,23 @@ test("composer submit ignores duplicate send while a message is in flight", asyn
 
 test("gateway errors read transport Error message and localize common send failures", async () => {
   const source = await readShellModule("app.js");
+  const errorSource = await readShellModule("shell-errors.js");
 
-  assert.match(source, /function gatewayErrorMessage\(parsed, text, status\) \{/);
-  assert.match(source, /parsed\?\.Error\?\.message/);
+  assert.match(source, /from "\.\/shell-errors\.js"/);
   assert.match(source, /const message = gatewayErrorMessage\(parsed, text, response\.status\);/);
-  assert.match(source, /message === "login required before sending messages"[\s\S]*return "请先登录后发送"/);
-  assert.match(source, /message === "message text required"[\s\S]*return "请输入内容后发送"/);
+  assert.match(errorSource, /export function gatewayErrorMessage\(parsed, text, status\) \{/);
+  assert.match(errorSource, /parsed\?\.Error\?\.message/);
+  assert.match(errorSource, /message === "login required before sending messages"[\s\S]*return "请先登录后发送"/);
+  assert.match(errorSource, /message === "message text required"[\s\S]*return "请输入内容后发送"/);
+});
+
+test("gateway polling and unhandled rejections report runtime failures", async () => {
+  const source = await readShellModule("app.js");
+
+  assert.match(source, /setInterval\(async \(\) => \{\s*try \{\s*await refreshFromGateway\(\);/);
+  assert.match(source, /function registerUnhandledRuntimeReporter\(\) \{/);
+  assert.match(source, /window\.addEventListener\("unhandledrejection"/);
+  assert.match(source, /localizedRuntimeError\(event\.reason, "前端运行异常"\)/);
 });
 
 test("qa identity query can isolate same-origin browser tabs", async () => {
@@ -784,13 +823,15 @@ test("chat-scene pages do not insert unread divider copy into the scene", async 
 
 test("pixel scene chrome uses shared dark rail and local time of day", async () => {
   const source = await readShellModule("app.js");
+  const sharedSource = await readShellModule("shell-shared.js");
   const pixelCss = await readShellModule("styles.pixel-map.css");
   const worldCss = await readShellModule("styles.world-entry.css");
   const squareCss = await readShellModule("styles.world-square.css");
   const baseCss = await readShellModule("styles.css");
 
-  assert.match(source, /function localTimeOfDay\(date = new Date\(\)\)/);
-  assert.match(source, /document\.body\.dataset\.timeOfDay = localTimeOfDay\(\)/);
+  assert.match(source, /applyLocalTimeOfDayState,[\s\S]*from "\.\/shell-shared\.js";/);
+  assert.match(sharedSource, /function localTimeOfDay\(date = new Date\(\)\)/);
+  assert.match(sharedSource, /body\.dataset\.timeOfDay = localTimeOfDay\(date\)/);
   assert.match(pixelCss, /2026-04-28: shared IM scene chrome baseline/);
   assert.match(pixelCss, /Do not fake day scenes with light screen overlays/);
   assert.match(pixelCss, /data-time-of-day="day"[\s\S]*mix-blend-mode: normal !important/);
@@ -802,8 +843,11 @@ test("pixel scene chrome uses shared dark rail and local time of day", async () 
   assert.match(baseCss, /public-square-rail \{[\s\S]*linear-gradient\(180deg, rgba\(45, 28, 15, 0\.96\)/);
   assert.match(baseCss, /public-square-rail \.rail-item \{[\s\S]*color: #fff2c9/);
   assert.doesNotMatch(pixelCss, /body\[data-time-of-day="day"\]\[data-shell-page="hub"\]\[data-shell-variant="public-square"\] \.public-square-stage \{[\s\S]*hub-main-city-scene-v1-day-draft\.avif/);
+  assert.match(pixelCss, /body\[data-time-of-day="day"\]\[data-shell-page="hub"\]\[data-shell-variant="public-square"\] \.public-square-stage \{[\s\S]*hub-main-city-scene-v1-day-256\.png/);
+  assert.match(pixelCss, /body\[data-time-of-day="day"\]\[data-shell-variant="creative-terminal"\] \.creative-stage \{[\s\S]*creative-room-scene-v2-day-256\.png/);
   assert.match(worldCss, /world-entry-rail[\s\S]*linear-gradient\(180deg, rgba\(45, 28, 15, 0\.96\)/);
   assert.match(worldCss, /body\[data-time-of-day="day"\] \.world-entry-scene::after/);
+  assert.match(worldCss, /body\[data-time-of-day="day"\] \.world-entry-scene \{[\s\S]*world-metro-station-scene-v1-day-256\.png/);
   assert.doesNotMatch(worldCss, /body\[data-time-of-day="day"\][\s\S]*mix-blend-mode: screen/);
   assert.match(squareCss, /body\[data-time-of-day="day"\] \.world-square-scene/);
   assert.doesNotMatch(squareCss, /body\[data-time-of-day="day"\] \.world-square-scene::after/);
@@ -819,24 +863,30 @@ test("scene pages keep one desktop rail width and stretch the stage frame", asyn
 
   assert.match(
     pixelCss,
-    /body\[data-shell-variant="creative-terminal"\]\s+\.creative-layout\s*\{\s*grid-template-columns:\s*220px\s+minmax\(0,\s*1fr\)\s*!important;/,
+    /body\[data-shell-variant="creative-terminal"\]\s+\.creative-layout\s*\{\s*grid-template-columns:\s*var\(--im-scene-rail-width,\s*220px\)\s+minmax\(0,\s*1fr\)\s*!important;/,
   );
   assert.match(
     pixelCss,
     /body\[data-shell-variant="creative-terminal"\]\s+\.creative-stage\s*\{[\s\S]*?height:\s*100%;[\s\S]*?justify-self:\s*stretch;[\s\S]*?align-self:\s*stretch;/,
   );
   assert.match(
-    publicCss,
-    /body\[data-shell-page="hub"\]\[data-shell-variant="public-square"\]\s+\.public-square-layout\s*\{\s*grid-template-columns:\s*220px\s+minmax\(0,\s*1fr\);/,
+    pixelCss,
+    /body\[data-shell-variant="creative-terminal"\]\s+\.creative-stage\s*\{[\s\S]*?aspect-ratio:\s*auto !important;/,
   );
-  assert.match(worldCss, /\.world-square-shell\s*\{[\s\S]*?grid-template-columns:\s*220px\s+minmax\(0,\s*1fr\);/);
+  assert.match(
+    publicCss,
+    /body\[data-shell-page="hub"\]\[data-shell-variant="public-square"\]\s+\.public-square-layout\s*\{[\s\S]*?grid-template-columns:\s*var\(--im-scene-rail-width,\s*220px\)\s+minmax\(0,\s*1fr\);/,
+  );
+  assert.match(worldCss, /\.world-square-shell\s*\{[\s\S]*?grid-template-columns:\s*var\(--im-scene-rail-width,\s*220px\)\s+minmax\(0,\s*1fr\);/);
+  assert.match(worldCss, /--world-square-art-left-crop:\s*clamp\(220px,\s*14vw,\s*280px\);/);
+  assert.match(worldCss, /\.world-square-scene::before\s*\{[\s\S]*?left:\s*calc\(-1 \* var\(--world-square-art-left-crop\)\);/);
 });
 
 test("scene clear mode can be exited with Escape", async () => {
-  const source = await readShellModule("app.js");
+  const source = await readShellModule("shell-scene-runtime.js");
 
-  assert.match(source, /event\.key === "Escape" && isSceneClearMode\(\)/);
-  assert.match(source, /setSceneClearMode\(false\)/);
+  assert.match(source, /if \(event\.key !== "Escape"\) return/);
+  assert.match(source, /if \(isClearMode\(\)\) \{\s*setClearMode\(false\);/);
 });
 
 test("creative mobile rail drawer exposes state and closes from Escape", async () => {
@@ -851,16 +901,17 @@ test("creative mobile rail drawer exposes state and closes from Escape", async (
   assert.match(source, /hudRailToggleEl\.setAttribute\("aria-expanded", open \? "true" : "false"\)/);
   assert.match(source, /sfcRailEl\.setAttribute\("aria-hidden", open \? "false" : "true"\)/);
   assert.match(source, /document\.body\.classList\.toggle\("rail-drawer-open", open\)/);
-  assert.match(source, /event\.key === "Escape" && sfcRailEl\?\.classList\.contains\("open"\)/);
+  assert.match(source, /isRailOpen: \(\) => Boolean\(sfcRailEl\?\.classList\.contains\("open"\)\)/);
+  assert.match(source, /closeRail: \(\) => setSfcRailOpen\(false\)/);
   assert.match(pixelCss, /body\.rail-drawer-open\[data-shell-variant="creative-terminal"\] \.creative-shell::before/);
   assert.match(pixelCss, /body\[data-shell-variant="creative-terminal"\] \.creative-rail\.open/);
 });
 
 test("scene intro first-run hint is visible but disappears after first visit", async () => {
-  const source = await readShellModule("app.js");
+  const source = await readShellModule("shell-scene-runtime.js");
   const pixelCss = await readShellModule("styles.pixel-map.css");
 
-  assert.match(source, /document\.body\.classList\.add\("scene-intro-first"\)/);
+  assert.match(source, /body\.classList\.add\("scene-intro-first"\)/);
   assert.match(pixelCss, /body\.scene-intro-first\[data-shell-variant="creative-terminal"\] \.creative-stage::after/);
   assert.match(pixelCss, /点击空白处收起界面/);
   assert.match(pixelCss, /body\.scene-intro-seen\[data-shell-variant="creative-terminal"\] \.creative-stage::after/);
@@ -868,7 +919,7 @@ test("scene intro first-run hint is visible but disappears after first visit", a
 );
 
 test("scene chat empty row space can clear the chrome", async () => {
-  const source = await readShellModule("app.js");
+  const source = await readShellModule("shell-scene-runtime.js");
   const pixelCss = await readShellModule("styles.pixel-map.css");
 
   assert.doesNotMatch(source, /closest\("\\.message, \\.message-row, \\.message-quick-action"\)/);

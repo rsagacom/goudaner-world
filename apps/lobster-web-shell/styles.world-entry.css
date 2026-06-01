@@ -105,7 +105,8 @@ body[data-shell-page="world-entry"] {
 .world-entry-layout {
   min-height: 0;
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
+  grid-template-columns: var(--im-scene-rail-width, 220px) minmax(0, 1fr);
+  align-items: stretch;
   gap: 10px;
 }
 
@@ -166,6 +167,7 @@ body[data-shell-page="world-entry"] {
 .world-entry-stage {
   position: relative;
   min-height: calc(100vh - 86px);
+  height: 100%;
   overflow: hidden;
   background: #15130f;
   border: 3px solid #27190f;
@@ -180,6 +182,12 @@ body[data-shell-page="world-entry"] {
   background:
     linear-gradient(180deg, rgba(0, 0, 0, 0.02), rgba(0, 0, 0, 0) 58%, rgba(0, 0, 0, 0.14)),
     url("assets/pixel/composed/world-metro-station-scene-v1-256.png") center / cover no-repeat;
+}
+
+body[data-time-of-day="day"] .world-entry-scene {
+  background:
+    linear-gradient(180deg, rgba(255, 232, 180, 0.04), rgba(255, 232, 180, 0) 58%, rgba(80, 58, 24, 0.08)),
+    url("assets/pixel/composed/world-metro-station-scene-v1-day-256.png") center / cover no-repeat;
 }
 
 .world-entry-scene::after {
@@ -470,6 +478,7 @@ body.scene-clear-mode[data-shell-page="world-entry"] .world-entry-stage {
   .world-entry-shell {
     min-height: 100svh;
     padding: 8px;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
     gap: 8px;
   }
 
@@ -525,6 +534,12 @@ body.scene-clear-mode[data-shell-page="world-entry"] .world-entry-stage {
     background:
       linear-gradient(180deg, rgba(0, 0, 0, 0.02), rgba(0, 0, 0, 0) 58%, rgba(0, 0, 0, 0.12)),
       url("assets/pixel/composed/world-metro-station-scene-v1-mobile-256.png") center / cover no-repeat;
+  }
+
+  body[data-time-of-day="day"] .world-entry-scene {
+    background:
+      linear-gradient(180deg, rgba(255, 232, 180, 0.04), rgba(255, 232, 180, 0) 58%, rgba(80, 58, 24, 0.08)),
+      url("assets/pixel/composed/world-metro-station-scene-v1-mobile-day-256.png") center / cover no-repeat;
   }
 
   .world-entry-hero {
@@ -620,6 +635,11 @@ body.scene-clear-mode[data-shell-page="world-entry"] .scene-hotspot {
 }
 
 body.scene-clear-mode[data-shell-page="world-entry"] .scene-hotspot span {
+  opacity: 1;
+}
+
+body[data-shell-page="world-entry"] .scene-hotspot.is-near-pointer span,
+body.scene-hotspot-labels-visible[data-shell-page="world-entry"] .scene-hotspot span {
   opacity: 1;
 }
 

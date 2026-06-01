@@ -1,5 +1,5 @@
 /* ============================================================
-   styles.admin-ds.css — lobster-chat 管理后台候选方案
+   styles.admin-ds.css — lobster-chat 正式管理后台
    作用域：全部限定在 .admin-ds 容器内，不污染现有页面
    ============================================================ */
 
@@ -173,6 +173,23 @@
   padding: 20px;
   background: var(--ds-bg);
 }
+.ds-admin-notice {
+  display: none;
+  align-items: center;
+  min-height: 36px;
+  margin: 0 0 14px;
+  padding: 8px 12px;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius);
+  background: var(--ds-bg-white);
+  color: var(--ds-text-secondary);
+  font-size: 13px;
+  box-shadow: var(--ds-shadow-sm);
+}
+.ds-admin-notice.show { display: flex; }
+.ds-admin-notice.success { border-color: rgba(34,197,94,0.35); color: var(--ds-success); background: var(--ds-success-soft); }
+.ds-admin-notice.warning { border-color: rgba(245,158,11,0.35); color: #b45309; background: var(--ds-warning-soft); }
+.ds-admin-notice.info { border-color: rgba(67,132,255,0.35); color: var(--ds-info); background: var(--ds-info-soft); }
 
 /* ============================================================
    Sidebar
@@ -573,6 +590,18 @@
 .ds-btn-danger-text:hover { background: var(--ds-danger-soft); }
 .ds-btn-sm { padding: 4px 10px; font-size: 12px; }
 .ds-btn-xs { padding: 2px 8px; font-size: 11px; }
+.ds-btn:disabled,
+.ds-btn[aria-disabled="true"] {
+  opacity: 0.48;
+  cursor: not-allowed;
+  filter: grayscale(0.2);
+}
+.ds-btn:disabled:hover,
+.ds-btn[aria-disabled="true"]:hover {
+  background: var(--ds-bg-white);
+  border-color: var(--ds-border);
+  color: var(--ds-text-muted);
+}
 
 .ds-btn-group {
   display: flex;
@@ -759,7 +788,11 @@
 }
 .ds-page-btn:hover:not(:disabled) { border-color: var(--ds-primary); color: var(--ds-primary); }
 .ds-page-btn.active { background: var(--ds-primary); color: #fff; border-color: var(--ds-primary); }
-.ds-page-btn:disabled { opacity: 0.4; cursor: default; }
+.ds-page-btn:disabled,
+.ds-page-btn[aria-disabled="true"] {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
 
 /* ----- Config items ----- */
 .ds-config-grid {
@@ -836,7 +869,9 @@
     transition: transform var(--ds-transition), width var(--ds-transition);
   }
   .ds-sidebar.collapsed {
-    transform: translateX(-100%);
+    width: var(--ds-sidebar-collapsed);
+    transform: translateX(0);
+    box-shadow: none;
   }
   .ds-sidebar-mobile-overlay {
     position: fixed;

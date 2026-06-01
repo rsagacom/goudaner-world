@@ -18,6 +18,7 @@ pub(crate) struct ShellRoomMessage {
     pub(crate) sender: String,
     pub(crate) timestamp_ms: i64,
     pub(crate) timestamp_label: String,
+    pub(crate) delivery_status: String,
     pub(crate) text: String,
 }
 
@@ -69,7 +70,12 @@ pub(crate) struct ShellRoomState {
     pub(crate) room_variant: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) room_motif: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) image_layer: Option<SceneImageLayer>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) hotspot_layer: Option<SceneHotspotLayer>,
     pub(crate) is_frozen: bool,
+    pub(crate) unread_count: usize,
     pub(crate) messages: Vec<ShellRoomMessage>,
 }
 
@@ -123,6 +129,7 @@ pub(crate) struct ConversationShellConversation {
     pub(crate) workflow: Option<ShellWorkflowProjection>,
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub(crate) inline_actions: Vec<ShellInlineActionProjection>,
+    pub(crate) unread_count: usize,
     pub(crate) messages: Vec<ShellRoomMessage>,
 }
 
@@ -239,6 +246,10 @@ pub(crate) struct SceneRenderConversation {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) room_motif: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) image_layer: Option<SceneImageLayer>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) hotspot_layer: Option<SceneHotspotLayer>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) stage: Option<SceneStageProjection>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) portrait: Option<ScenePortraitProjection>,
@@ -285,6 +296,31 @@ pub(crate) struct ResidentDirectoryEntry {
     pub(crate) active_cities: Vec<String>,
     pub(crate) pending_cities: Vec<String>,
     pub(crate) roles: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) online: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) last_seen_at_ms: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) avatar_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) personal_room_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct ShellPresenceRequest {
+    pub(crate) resident_id: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct ShellMarkReadRequest {
+    pub(crate) resident_id: String,
+    pub(crate) conversation_id: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct ShellUnreadSummary {
+    pub(crate) conversation_id: String,
+    pub(crate) unread_count: usize,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -328,6 +364,25 @@ pub(crate) struct ShellMessageRequest {
     pub(crate) reply_to_message_id: Option<String>,
     pub(crate) device_id: Option<String>,
     pub(crate) language_tag: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct UpdateShellSceneRequest {
+    pub(crate) room_id: String,
+    pub(crate) actor: String,
+    pub(crate) image_layer: Option<SceneImageLayer>,
+    pub(crate) hotspot_layer: Option<SceneHotspotLayer>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(crate) struct UpdateShellSceneResponse {
+    pub(crate) ok: bool,
+    pub(crate) conversation_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) image_layer: Option<SceneImageLayer>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) hotspot_layer: Option<SceneHotspotLayer>,
+    pub(crate) updated_at_ms: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -737,12 +792,49 @@ pub(crate) struct EmailOtpChallenge {
     pub(crate) consumed_at_ms: Option<i64>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(crate) struct AuthSession {
+    pub(crate) session_id: String,
+    pub(crate) token_hash_sha256: String,
+    pub(crate) resident_id: IdentityId,
+    pub(crate) issued_at_ms: i64,
+    pub(crate) expires_at_ms: i64,
+    pub(crate) revoked_at_ms: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct AuthSessionView {
+    pub(crate) session_id: String,
+    pub(crate) resident_id: String,
+    pub(crate) issued_at_ms: i64,
+    pub(crate) expires_at_ms: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct AuthSessionCityRole {
+    pub(crate) city_id: String,
+    pub(crate) role: String,
+    pub(crate) permissions: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct AuthSessionResponse {
+    pub(crate) authenticated: bool,
+    pub(crate) resident_id: String,
+    pub(crate) session: AuthSessionView,
+    pub(crate) roles: Vec<String>,
+    pub(crate) capabilities: Vec<String>,
+    pub(crate) city_roles: Vec<AuthSessionCityRole>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub(crate) struct PersistedAuthState {
     #[serde(default)]
     pub(crate) registrations: Vec<ResidentRegistration>,
     #[serde(default)]
     pub(crate) email_otp_challenges: Vec<EmailOtpChallenge>,
+    #[serde(default)]
+    pub(crate) auth_sessions: Vec<AuthSession>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
@@ -896,6 +988,112 @@ pub(crate) struct GovernanceSnapshot {
     pub(crate) resident_sanctions: Vec<WorldResidentSanction>,
     #[serde(default)]
     pub(crate) registration_blacklist: Vec<RegistrationBlacklistEntry>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct AdminSummaryResponse {
+    pub(crate) resident_count: usize,
+    pub(crate) room_count: usize,
+    pub(crate) message_count: usize,
+    pub(crate) online_count: usize,
+    pub(crate) gateway_uptime_ms: i64,
+    pub(crate) state_version: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct AdminConversationSummary {
+    pub(crate) conversation_id: String,
+    pub(crate) kind: String,
+    pub(crate) scope: String,
+    pub(crate) title: String,
+    pub(crate) participant_count: usize,
+    pub(crate) message_count: usize,
+    pub(crate) is_frozen: bool,
+    pub(crate) created_at_ms: i64,
+    pub(crate) last_active_at_ms: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct AdminMessageAudit {
+    pub(crate) conversation_id: String,
+    pub(crate) messages: Vec<ShellRoomMessage>,
+    pub(crate) total_count: usize,
+    pub(crate) returned_count: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct AdminResidentDetail {
+    pub(crate) resident_id: String,
+    pub(crate) roles: Vec<String>,
+    pub(crate) active_cities: Vec<String>,
+    pub(crate) pending_cities: Vec<String>,
+    pub(crate) sanctions: Vec<AdminSanctionSummary>,
+    pub(crate) is_banned: bool,
+    pub(crate) online: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) last_seen_at_ms: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) avatar_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct AdminSanctionSummary {
+    pub(crate) sanction_id: String,
+    pub(crate) reason: String,
+    pub(crate) status: String,
+    pub(crate) issued_at_ms: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) lifted_at_ms: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct AdminRoomDetail {
+    pub(crate) id: String,
+    pub(crate) kind: String,
+    pub(crate) title: String,
+    pub(crate) participant_count: usize,
+    pub(crate) message_count: usize,
+    pub(crate) is_frozen: bool,
+    pub(crate) has_scene: bool,
+    pub(crate) created_at_ms: i64,
+    pub(crate) last_active_at_ms: i64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct AdminBanResidentRequest {
+    pub(crate) resident_id: String,
+    pub(crate) reason: String,
+    #[serde(default)]
+    pub(crate) actor_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct AdminUnbanResidentRequest {
+    pub(crate) resident_id: String,
+    #[serde(default)]
+    pub(crate) actor_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct AdminFreezeRoomRequest {
+    pub(crate) room_id: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct AdminUnfreezeRoomRequest {
+    pub(crate) room_id: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(crate) struct AdminConfigPayload {
+    pub(crate) config: std::collections::HashMap<String, String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct SceneValidateResponse {
+    pub(crate) valid: bool,
+    pub(crate) errors: Vec<String>,
+    pub(crate) warnings: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -1083,6 +1281,9 @@ pub(crate) struct VerifyEmailOtpResponse {
     pub(crate) created_at_ms: i64,
     pub(crate) verified_at_ms: i64,
     pub(crate) last_login_at_ms: i64,
+    pub(crate) token_type: String,
+    pub(crate) session_token: String,
+    pub(crate) session: AuthSessionView,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -1217,6 +1418,8 @@ pub(crate) struct GatewayRuntime {
     pub(crate) cursors: HashMap<String, WakuSyncCursor>,
     pub(crate) history_limit: usize,
     pub(crate) governance_path: PathBuf,
+    pub(crate) presence_path: PathBuf,
+    pub(crate) unread_path: PathBuf,
     pub(crate) secure_sessions_path: PathBuf,
     pub(crate) provider_config_path: PathBuf,
     pub(crate) auth_state_path: PathBuf,
@@ -1236,7 +1439,32 @@ pub(crate) struct GatewayRuntime {
     pub(crate) registration_blacklist: Vec<RegistrationBlacklistEntry>,
     pub(crate) registrations: Vec<ResidentRegistration>,
     pub(crate) email_otp_challenges: Vec<EmailOtpChallenge>,
+    pub(crate) auth_sessions: Vec<AuthSession>,
     pub(crate) message_counter: u64,
+    pub(crate) presence: HashMap<String, i64>,
+    pub(crate) unread: HashMap<String, usize>,
+    pub(crate) rate_limits: HashMap<String, RateLimitWindow>,
+    pub(crate) started_at_ms: i64,
+    pub(crate) app_config: HashMap<String, String>,
+    pub(crate) message_moderation: HashMap<String, String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct RateLimitWindow {
+    pub(crate) window_start_ms: i64,
+    pub(crate) count: u32,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct AdminModerateMessageRequest {
+    pub(crate) message_id: String,
+    pub(crate) conversation_id: String,
+    /// "approved" | "blocked" | "handled"
+    pub(crate) action: String,
+    #[serde(default)]
+    pub(crate) reason: Option<String>,
+    #[serde(default)]
+    pub(crate) actor_id: Option<String>,
 }
 
 #[derive(Clone)]

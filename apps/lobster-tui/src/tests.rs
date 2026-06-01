@@ -1110,6 +1110,167 @@ fn transcript_and_conversation_summary_render_recall_and_edit_metadata() {
 }
 
 #[test]
+fn web_shell_export_preserves_message_delivery_recall_and_edit_metadata() {
+    let (temp_root, mut store) = temp_store("lobster-tui-web-export-message-status");
+    let generated_dir = temp_root.join("generated");
+    let conversation = launch_conversation(LaunchSurface::User);
+    let conversation_id = conversation.conversation_id.clone();
+    store.upsert_conversation(conversation.clone()).unwrap();
+
+    let edited = MessageEnvelope {
+        message_id: MessageId("web-export-edited".into()),
+        conversation_id: conversation_id.clone(),
+        sender: IdentityId("tiyan".into()),
+        reply_to_message_id: None,
+        sender_device: DeviceId("gateway".into()),
+        sender_profile: ClientProfile::mobile_web(),
+        payload_type: PayloadType::Text,
+        body: MessageBody {
+            preview: "编辑前".into(),
+            plain_text: "编辑前".into(),
+            language_tag: "zh-CN".into(),
+        },
+        ciphertext: vec![],
+        timestamp_ms: 1_760_000_001_000,
+        ephemeral: false,
+    };
+    let recalled = MessageEnvelope {
+        message_id: MessageId("web-export-recalled".into()),
+        conversation_id: conversation_id.clone(),
+        sender: IdentityId("tiyan".into()),
+        reply_to_message_id: None,
+        sender_device: DeviceId("gateway".into()),
+        sender_profile: ClientProfile::mobile_web(),
+        payload_type: PayloadType::Text,
+        body: MessageBody {
+            preview: "撤回前".into(),
+            plain_text: "撤回前".into(),
+            language_tag: "zh-CN".into(),
+        },
+        ciphertext: vec![],
+        timestamp_ms: 1_760_000_002_000,
+        ephemeral: false,
+    };
+    let edited_then_recalled = MessageEnvelope {
+        message_id: MessageId("web-export-edited-then-recalled".into()),
+        conversation_id: conversation_id.clone(),
+        sender: IdentityId("tiyan".into()),
+        reply_to_message_id: None,
+        sender_device: DeviceId("gateway".into()),
+        sender_profile: ClientProfile::mobile_web(),
+        payload_type: PayloadType::Text,
+        body: MessageBody {
+            preview: "先编辑再撤回".into(),
+            plain_text: "先编辑再撤回".into(),
+            language_tag: "zh-CN".into(),
+        },
+        ciphertext: vec![],
+        timestamp_ms: 1_760_000_002_500,
+        ephemeral: false,
+    };
+    store
+        .merge_message(edited.clone(), DeliveryState::Delivered)
+        .unwrap();
+    store
+        .merge_message(recalled.clone(), DeliveryState::Delivered)
+        .unwrap();
+    store
+        .merge_message(edited_then_recalled.clone(), DeliveryState::Delivered)
+        .unwrap();
+    store
+        .edit_message(
+            &conversation_id,
+            &MessageId("web-export-edited".into()),
+            IdentityId("tiyan".into()),
+            "编辑后".into(),
+            1_760_000_001_100,
+        )
+        .unwrap();
+    store
+        .recall_message(
+            &conversation_id,
+            &MessageId("web-export-recalled".into()),
+            IdentityId("tiyan".into()),
+            1_760_000_002_100,
+        )
+        .unwrap();
+    store
+        .edit_message(
+            &conversation_id,
+            &MessageId("web-export-edited-then-recalled".into()),
+            IdentityId("tiyan".into()),
+            "先编辑后的正文".into(),
+            1_760_000_002_600,
+        )
+        .unwrap();
+    store
+        .recall_message(
+            &conversation_id,
+            &MessageId("web-export-edited-then-recalled".into()),
+            IdentityId("tiyan".into()),
+            1_760_000_002_700,
+        )
+        .unwrap();
+
+    export_web_shell_data(
+        &generated_dir,
+        &host_adapter::default_mobile_web_bootstrap(),
+        &store,
+        &[conversation],
+        1_760_000_003_000,
+    )
+    .unwrap();
+
+    let state_json: serde_json::Value = serde_json::from_slice(
+        &fs::read(generated_dir.join("state.json")).expect("generated state"),
+    )
+    .expect("state json");
+    let messages = state_json["rooms"][0]["messages"]
+        .as_array()
+        .expect("messages");
+    let edited_message = messages
+        .iter()
+        .find(|message| message["message_id"] == "web-export-edited")
+        .expect("edited exported message");
+    assert_eq!(edited_message["delivery_status"], "delivered");
+    assert_eq!(edited_message["text"], "编辑后");
+    assert_eq!(edited_message["is_edited"], true);
+    assert_eq!(edited_message["edited_by"], "tiyan");
+    assert_eq!(edited_message["edited_at_ms"], 1_760_000_001_100i64);
+
+    let recalled_message = messages
+        .iter()
+        .find(|message| message["message_id"] == "web-export-recalled")
+        .expect("recalled exported message");
+    assert_eq!(recalled_message["delivery_status"], "delivered");
+    assert_eq!(recalled_message["text"], "消息已撤回");
+    assert_eq!(recalled_message["is_recalled"], true);
+    assert_eq!(recalled_message["recalled_by"], "tiyan");
+    assert_eq!(recalled_message["recalled_at_ms"], 1_760_000_002_100i64);
+
+    let edited_then_recalled_message = messages
+        .iter()
+        .find(|message| message["message_id"] == "web-export-edited-then-recalled")
+        .expect("edited then recalled exported message");
+    assert_eq!(edited_then_recalled_message["delivery_status"], "delivered");
+    assert_eq!(edited_then_recalled_message["text"], "消息已撤回");
+    assert_eq!(edited_then_recalled_message["is_recalled"], true);
+    assert_eq!(edited_then_recalled_message["recalled_by"], "tiyan");
+    assert_eq!(
+        edited_then_recalled_message["recalled_at_ms"],
+        1_760_000_002_700i64
+    );
+    assert_eq!(edited_then_recalled_message["is_edited"], true);
+    assert_eq!(edited_then_recalled_message["edited_by"], "tiyan");
+    assert_eq!(
+        edited_then_recalled_message["edited_at_ms"],
+        1_760_000_002_600i64
+    );
+
+    let _ = fs::remove_dir_all(&temp_root);
+}
+
+#[test]
 fn merge_polled_messages_marks_gateway_messages_delivered() {
     let (temp_root, mut store) = temp_store("lobster-tui-merge-polled-delivered");
     let conversation = launch_conversation(LaunchSurface::User);

@@ -227,4 +227,108 @@ impl GatewayRuntime {
             Ok(resident_id)
         }
     }
+
+    pub(crate) fn update_shell_scene(
+        &mut self,
+        request: UpdateShellSceneRequest,
+    ) -> Result<UpdateShellSceneResponse, String> {
+        let actor = IdentityId(Self::normalize_direct_resident_id(request.actor)?);
+        let conversation_id = ConversationId(request.room_id.trim().to_string());
+        if conversation_id.0.is_empty() {
+            return Err("scene update requires a room id".into());
+        }
+
+        let mut conversation = self
+            .timeline_store
+            .active_conversations()
+            .into_iter()
+            .find(|item| item.conversation_id == conversation_id)
+            .ok_or_else(|| "scene update target room not found".to_string())?;
+
+        if !conversation.participants.contains(&actor) {
+            return Err("scene update actor is not a room participant".into());
+        }
+
+        let scene = conversation
+            .scene
+            .as_mut()
+            .ok_or_else(|| "scene update target has no scene metadata".to_string())?;
+        if !scene.owner_editable {
+            return Err("scene is not owner editable".into());
+        }
+
+        if let Some(image_layer) = request.image_layer {
+            Self::validate_scene_image_layer(&image_layer)?;
+            if !image_layer.owner_editable {
+                return Err("image layer must remain owner editable".into());
+            }
+            scene.image_layer = Some(image_layer);
+        }
+
+        if let Some(hotspot_layer) = request.hotspot_layer {
+            Self::validate_scene_hotspot_layer(&hotspot_layer)?;
+            if !hotspot_layer.owner_editable {
+                return Err("hotspot layer must remain owner editable".into());
+            }
+            scene.hotspot_layer = Some(hotspot_layer);
+        }
+
+        let updated_at_ms = Self::now_ms();
+        conversation.touch(updated_at_ms);
+        let image_layer = Self::shell_image_layer(&conversation);
+        let hotspot_layer = Self::shell_hotspot_layer(&conversation);
+        self.timeline_store.upsert_conversation(conversation)?;
+
+        Ok(UpdateShellSceneResponse {
+            ok: true,
+            conversation_id: conversation_id.0,
+            image_layer,
+            hotspot_layer,
+            updated_at_ms,
+        })
+    }
+
+    fn validate_scene_image_layer(layer: &SceneImageLayer) -> Result<(), String> {
+        if layer.layer_id.trim().is_empty() {
+            return Err("image layer id is required".into());
+        }
+        if layer.preset.trim().is_empty() {
+            return Err("image layer preset is required".into());
+        }
+        if layer.asset_hint.trim().is_empty() {
+            return Err("image layer asset hint is required".into());
+        }
+        if !(5_000..=30_000).contains(&layer.aspect_ratio_permyriad) {
+            return Err("image layer aspect ratio is out of range".into());
+        }
+        Ok(())
+    }
+
+    fn validate_scene_hotspot_layer(layer: &SceneHotspotLayer) -> Result<(), String> {
+        if layer.layer_id.trim().is_empty() {
+            return Err("hotspot layer id is required".into());
+        }
+        if layer.coordinate_system.trim() != "scene-permyriad" {
+            return Err("hotspot layer coordinate system must be scene-permyriad".into());
+        }
+        if layer.hotspots.len() > 32 {
+            return Err("hotspot layer supports at most 32 hotspots".into());
+        }
+        for hotspot in &layer.hotspots {
+            if hotspot.hotspot_id.trim().is_empty() || hotspot.label.trim().is_empty() {
+                return Err("hotspot id and label are required".into());
+            }
+            if hotspot.width_permyriad == 0 || hotspot.height_permyriad == 0 {
+                return Err("hotspot size must be positive".into());
+            }
+            if hotspot.x_permyriad > 10_000
+                || hotspot.y_permyriad > 10_000
+                || hotspot.x_permyriad.saturating_add(hotspot.width_permyriad) > 10_000
+                || hotspot.y_permyriad.saturating_add(hotspot.height_permyriad) > 10_000
+            {
+                return Err("hotspot bounds must stay inside the scene".into());
+            }
+        }
+        Ok(())
+    }
 }

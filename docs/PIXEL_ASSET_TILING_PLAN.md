@@ -22,7 +22,7 @@
 | 主城广场 | `apps/lobster-web-shell/assets/pixel/composed/hub-main-city-scene-v1.png` | 广场地砖、道路、空旷地面 | 建筑、便利店、树、地铁口保留 overlay |
 | 住宅私聊 | `apps/lobster-web-shell/assets/pixel/composed/creative-room-scene-v2.png` | 木地板、墙面大块暗部 | 沙发、桌面、窗景、书架、灯光保留 overlay |
 | 世界入口 | `apps/lobster-web-shell/assets/pixel/composed/world-entry-scene-v1.png` | 站台地砖、墙面重复段 | 闸机、楼梯、列车门、线路图保留 overlay |
-| 世界广场 | `apps/lobster-web-shell/assets/pixel/concepts/world-square-concept-20260427.png` | 广场地砖、道路 | 夜景作为基准，白天需要同构重绘，不用夜景调色 |
+| 世界广场 | `apps/lobster-web-shell/assets/pixel/concepts/world-square-concept-20260427-256.png` | 广场地砖、道路 | 夜景作为基准，白天需要同构重绘，不用夜景调色；原始概念 PNG 归档在 `/Volumes/AJW-Data/Projects/lobster-chat-assets-archive/20260516-web-source-assets/concepts/` |
 
 ## CSS / DOM 落地方式
 
