@@ -24,7 +24,7 @@
 最小脚本化 smoke：
 
 ```bash
-cd /Volumes/AJW-Data/Projects/lobster-chat
+cd .
 ./scripts/smoke-web-shell.sh
 ```
 
@@ -40,7 +40,7 @@ cd /Volumes/AJW-Data/Projects/lobster-chat
 
 ```bash
 cargo run -p lobster-waku-gateway -- --host 127.0.0.1 --port 8787
-cd /Volumes/AJW-Data/Projects/lobster-chat/apps/lobster-web-shell
+cd apps/lobster-web-shell
 python3 -m http.server 8080
 ```
 

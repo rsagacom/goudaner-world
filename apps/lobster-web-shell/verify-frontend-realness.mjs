@@ -144,7 +144,6 @@ async function verifySceneRails(page, baseUrl) {
     { path: "/creative.html", rail: "#creative-rail", stage: ".creative-stage" },
     { path: "/index.html", rail: ".public-square-rail", stage: ".public-square-stage" },
     { path: "/world-square.html", rail: ".world-square-rail", stage: ".world-square-stage" },
-    { path: "/unified.html", rail: ".world-entry-rail", stage: ".world-entry-stage" },
   ];
   for (const item of cases) {
     await page.setViewportSize({ width: 1560, height: 873 });
@@ -160,7 +159,6 @@ async function verifyDayNightBackgrounds(page, baseUrl) {
   const cases = [
     { path: "/creative.html", selector: ".creative-stage", expected: "creative-room-scene-v2-day" },
     { path: "/index.html", selector: ".public-square-stage", expected: "hub-main-city-scene-v1-day" },
-    { path: "/unified.html", selector: ".world-entry-scene", expected: "world-metro-station-scene-v1-day" },
     { path: "/world-square.html", selector: ".world-square-scene", expected: "world-square-concept-day", pseudo: "::before" },
   ];
 

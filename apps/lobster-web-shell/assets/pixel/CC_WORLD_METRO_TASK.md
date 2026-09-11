@@ -50,7 +50,7 @@
 必须跑：
 
 ```bash
-cd /Volumes/AJW-Data/Projects/lobster-chat
+cd .
 node --test apps/lobster-web-shell/test/*.mjs
 ```
 

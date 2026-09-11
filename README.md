@@ -43,7 +43,7 @@ python3 -m http.server 8080
 脚本化 H5 smoke：
 
 ```bash
-cd /Volumes/AJW-Data/Projects/lobster-chat
+cd .
 ./scripts/smoke-web-shell.sh
 ```
 
@@ -57,7 +57,7 @@ cd /Volumes/AJW-Data/Projects/lobster-chat
 真实 gateway shell 双端 HTTP smoke：
 
 ```bash
-cd /Volumes/AJW-Data/Projects/lobster-chat
+cd .
 ./scripts/smoke-shell-dual-http.sh
 ./scripts/smoke-shell-direct-http.sh
 ```
@@ -67,7 +67,7 @@ cd /Volumes/AJW-Data/Projects/lobster-chat
 额外的外部入口 smoke：
 
 ```bash
-cd /Volumes/AJW-Data/Projects/lobster-chat
+cd .
 BASE_URL=https://<node>.<tailnet>.ts.net ./scripts/smoke-public-ingress.sh
 ```
 

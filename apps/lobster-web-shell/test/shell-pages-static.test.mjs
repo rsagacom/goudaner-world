@@ -37,12 +37,12 @@ test("hub page is now main-city group chat page with canvas and timeline", async
   assert.match(html, /震惊 \/ 尴尬/);
   assert.match(html, /@用户名/);
   assert.match(html, /class="[^"]*sfc-city-stage[^"]*"/);
-  // 居民侧主导航只保留住宅、主城与世界入口，城主治理入口不混入普通交流页。
+  // 居民侧主导航只保留住宅、主城与世界广场，城主治理入口不混入普通交流页。
   assert.match(html, /href="\.\/creative\.html"/);
   assert.match(html, /href="\.\/index\.html"/);
-  assert.match(html, /href="\.\/unified\.html"/);
+  assert.match(html, /href="\.\/world-square\.html"/);
   assert.match(html, /class="scene-hotspot scene-hotspot--metro"/);
-  assert.match(html, /href="\.\/unified\.html"[\s\S]*地铁口/);
+  assert.match(html, /href="\.\/world-square\.html"[\s\S]*地铁口/);
   assert.doesNotMatch(html, /pixel-map--city|map-sprite--city/);
   assert.doesNotMatch(html, /href="\.\/admin\.html"/);
 });
@@ -57,7 +57,7 @@ test("creative page is the residential pixel room entry", async () => {
   assert.match(html, /data-default-room-id="dm:rsaga:builder"/);
   assert.match(html, /href="\.\/creative\.html" class="rail-item is-active" aria-current="page"/);
   assert.match(html, /href="\.\/index\.html"/);
-  assert.match(html, /href="\.\/unified\.html"/);
+  assert.match(html, /href="\.\/world-square\.html"/);
   assert.match(html, /class="scene-hotspot scene-hotspot--stairs"/);
   assert.match(html, /href="\.\/index\.html"[\s\S]*楼梯/);
   assert.match(html, /<div class="creative-rail-divider">居民<\/div>/);
@@ -486,31 +486,6 @@ test("admin tools panel css has high-contrast action status labels", async () =>
   assert.match(css, /body\[data-shell-page="admin"\]\s+\.action-status-gateway\s*\{/);
 });
 
-test("unified page is world-entry metro station with pixel scene and hotspots", async () => {
-  const html = await readShellPage("unified.html");
-
-  assert.match(html, /<title>龙虾聊天 · 世界入口<\/title>/);
-  assert.match(html, /data-shell-page="world-entry"/);
-  assert.match(html, /data-shell-variant="metro-station"/);
-  assert.match(html, /data-default-shell-mode="unified"/);
-  assert.match(html, /data-sfc-theme="city"/);
-  assert.match(html, /href="\.\/styles\.world-entry\.css\?v=20260525-h5-shell-fix-v2/);
-  assert.match(html, /app\.js\?v=20260525-h5-shell-fix-v2/);
-  assert.match(html, /href="\.\/creative\.html"/);
-  assert.match(html, /href="\.\/index\.html"/);
-  assert.match(html, /href="\.\/world-square\.html"/);
-  assert.match(html, /href="\.\/unified\.html"/);
-  assert.match(html, /世界入口/);
-  assert.match(html, /地铁候车站/);
-  assert.match(html, /返回主城/);
-  assert.match(html, /候车站台/);
-  assert.match(html, /列车通道/);
-  assert.match(html, /世界线路图/);
-  assert.match(html, /world-routes/);
-  assert.match(html, /选择前往的主城/);
-  assert.doesNotMatch(html, /world-entry-chat-frame|world-entry-message/);
-  assert.doesNotMatch(html, /world-entry-sky|world-entry-horizon|world-entry-gate/);
-});
 
 test("world-square page is a readonly public square entry", async () => {
   const html = await readShellPage("world-square.html");
@@ -520,7 +495,7 @@ test("world-square page is a readonly public square entry", async () => {
   assert.match(html, /data-shell-page="world-square"/);
   assert.match(html, /data-shell-variant="world-square-readonly"/);
   assert.match(html, /assets\/pixel\/concepts\/world-square-concept-20260427-256\.png/);
-  assert.match(html, /href="\.\/unified\.html"/);
+  assert.doesNotMatch(html, /href="\.\/unified\.html"/);
   assert.match(html, /href="\.\/index\.html"/);
   assert.match(css, /world-square-concept-20260427-256\.png/);
   assert.match(css, /世界广场/);
@@ -602,7 +577,7 @@ test("pretext stage module uses a browser-resolvable import path", async () => {
 
 test("pixel scene backgrounds use web-optimized runtime assets", async () => {
   const css = await readShellModule("styles.pixel-map.css");
-  const worldCss = await readShellModule("styles.world-entry.css");
+
   const squareCss = await readShellModule("styles.world-square.css");
 
   assert.match(css, /hub-main-city-scene-v1-256\.png/);
@@ -618,18 +593,18 @@ test("pixel scene backgrounds use web-optimized runtime assets", async () => {
   assert.match(css, /--scene-z-hotspot-clear/);
   assert.doesNotMatch(css, /hub-main-city-scene-v1\.png/);
   assert.doesNotMatch(css, /creative-room-scene-v2\.png/);
-  assert.match(worldCss, /world-metro-station-scene-v1-256\.png/);
-  assert.match(worldCss, /world-metro-station-scene-v1-mobile-256\.png/);
-  assert.match(worldCss, /world-metro-station-scene-v1-day-256\.png/);
-  assert.match(worldCss, /world-metro-station-scene-v1-mobile-day-256\.png/);
-  assert.match(worldCss, /--world-z-hotspot-clear/);
-  assert.doesNotMatch(worldCss, /world-entry-scene-v1\.(?:png|avif)/);
-  assert.doesNotMatch(worldCss, /world-metro-station-scene-v1\.png/);
+
+
+
+
+
+
+
 
   // Old brightened AVIF drafts washed out the pixel art; runtime uses geometry-matched PNG day assets.
   assert.doesNotMatch(css, /hub-main-city-scene-v1-day-draft\.avif/);
   assert.doesNotMatch(css, /creative-room-scene-v2-day-draft\.avif/);
-  assert.doesNotMatch(worldCss, /world-metro-station-scene-v1-day-draft\.avif/);
+
   // world-square uses real day/night assets via body[data-time-of-day], not overlay.
   assert.match(squareCss, /world-square-concept-day-256\.png/);
   assert.doesNotMatch(squareCss, /world-square-concept-20260428-day-draft-256\.png/);
@@ -664,50 +639,16 @@ test("pixel scene hotspot labels reveal near pointer and from blank-scene click"
   assert.match(source, /setHotspotLabelsVisible\(true, \{ autoHideMs: 2400 \}\);[\s\S]*?return;/);
 });
 
-test("world-entry hotspot css follows the metro contract", async () => {
-  const worldCss = await readShellModule("styles.world-entry.css");
 
-  assert.match(worldCss, /\.world-entry-hotspot--city\s*\{\s*left:\s*2%;\s*top:\s*12%;\s*width:\s*25%;\s*height:\s*52%;/);
-  assert.match(worldCss, /\.world-entry-hotspot--map\s*\{\s*left:\s*29%;\s*top:\s*21%;\s*width:\s*15%;\s*height:\s*28%;/);
-  assert.match(worldCss, /\.world-entry-hotspot--platform\s*\{\s*left:\s*30%;\s*top:\s*59%;\s*width:\s*27%;\s*height:\s*28%;/);
-  assert.match(worldCss, /\.world-entry-hotspot--train\s*\{\s*left:\s*58%;\s*top:\s*18%;\s*width:\s*38%;\s*height:\s*58%;/);
-  assert.match(worldCss, /@media \(max-width: 820px\)[\s\S]*\.world-entry-hotspot--city\s*\{\s*left:\s*7% !important;\s*top:\s*31% !important;/);
-  assert.match(worldCss, /@media \(max-width: 820px\)[\s\S]*\.world-entry-hotspot--map\s*\{\s*left:\s*42% !important;\s*top:\s*33% !important;/);
-  assert.match(worldCss, /@media \(max-width: 820px\)[\s\S]*\.world-entry-hotspot--train\s*\{\s*left:\s*70% !important;\s*top:\s*45% !important;/);
-  assert.match(worldCss, /@media \(max-width: 820px\)[\s\S]*\.world-entry-hotspot--platform\s*\{\s*left:\s*48% !important;\s*top:\s*63% !important;/);
-});
-
-test("scene hotspot logic supports world-entry stages", async () => {
+test("scene hotspot logic supports creative and hub stages", async () => {
   const source = await readShellModule("shell-scene-runtime.js");
 
-  assert.match(source, /world-entry-stage/);
+
   assert.match(source, /restoreEl\?\.addEventListener/);
   assert.match(source, /export function initSceneRuntime/);
 });
 
-test("world-entry runtime preserves the metro entry title", async () => {
-  const source = await readShellModule("app.js");
 
-  assert.match(source, /shellPage !== "hub" && shellPage !== "world-entry"/);
-  assert.match(
-    source,
-    /if \(shellPage !== "hub" && shellPage !== "world-entry"\) \{\s*document\.title = `龙虾聊天 · \$\{translateShellMode\(shellMode\)\}`;\s*\}/
-  );
-});
-
-test("world-entry route hydration uses gateway projection without innerHTML sinks", async () => {
-  const source = await readShellModule("app.js");
-
-  assert.match(source, /async function loadWorldEntry\(\)/);
-  assert.match(source, /fetch\(`\$\{gatewayUrl\}\/v1\/world-entry`\)/);
-  assert.match(source, /routeList\.replaceChildren\(\)/);
-  assert.match(source, /document\.createElement\("a"\)/);
-  assert.match(source, /option\.setAttribute\("href", route\.href \|\| "#"\)/);
-  assert.match(source, /title\.textContent = route\.title \|\| ""/);
-  assert.match(source, /desc\.textContent = route\.description/);
-  assert.match(source, /status\.textContent = route\.is_current \? `当前主城 · \$\{route\.status_label\}` : route\.status_label/);
-  assert.doesNotMatch(source, /world-route[\s\S]{0,500}\.innerHTML\s*=/);
-});
 
 test("composer symbol menu switches categories with tabs", async () => {
   const source = await readShellModule("app.js");
@@ -825,7 +766,7 @@ test("pixel scene chrome uses shared dark rail and local time of day", async () 
   const source = await readShellModule("app.js");
   const sharedSource = await readShellModule("shell-shared.js");
   const pixelCss = await readShellModule("styles.pixel-map.css");
-  const worldCss = await readShellModule("styles.world-entry.css");
+
   const squareCss = await readShellModule("styles.world-square.css");
   const baseCss = await readShellModule("styles.css");
 
@@ -845,10 +786,10 @@ test("pixel scene chrome uses shared dark rail and local time of day", async () 
   assert.doesNotMatch(pixelCss, /body\[data-time-of-day="day"\]\[data-shell-page="hub"\]\[data-shell-variant="public-square"\] \.public-square-stage \{[\s\S]*hub-main-city-scene-v1-day-draft\.avif/);
   assert.match(pixelCss, /body\[data-time-of-day="day"\]\[data-shell-page="hub"\]\[data-shell-variant="public-square"\] \.public-square-stage \{[\s\S]*hub-main-city-scene-v1-day-256\.png/);
   assert.match(pixelCss, /body\[data-time-of-day="day"\]\[data-shell-variant="creative-terminal"\] \.creative-stage \{[\s\S]*creative-room-scene-v2-day-256\.png/);
-  assert.match(worldCss, /world-entry-rail[\s\S]*linear-gradient\(180deg, rgba\(45, 28, 15, 0\.96\)/);
-  assert.match(worldCss, /body\[data-time-of-day="day"\] \.world-entry-scene::after/);
-  assert.match(worldCss, /body\[data-time-of-day="day"\] \.world-entry-scene \{[\s\S]*world-metro-station-scene-v1-day-256\.png/);
-  assert.doesNotMatch(worldCss, /body\[data-time-of-day="day"\][\s\S]*mix-blend-mode: screen/);
+
+
+
+
   assert.match(squareCss, /body\[data-time-of-day="day"\] \.world-square-scene/);
   assert.doesNotMatch(squareCss, /body\[data-time-of-day="day"\] \.world-square-scene::after/);
   assert.doesNotMatch(squareCss, /body\[data-time-of-day="day"\][\s\S]*mix-blend-mode: screen/);
@@ -877,9 +818,9 @@ test("scene pages keep one desktop rail width and stretch the stage frame", asyn
     publicCss,
     /body\[data-shell-page="hub"\]\[data-shell-variant="public-square"\]\s+\.public-square-layout\s*\{[\s\S]*?grid-template-columns:\s*var\(--im-scene-rail-width,\s*220px\)\s+minmax\(0,\s*1fr\);/,
   );
-  assert.match(worldCss, /\.world-square-shell\s*\{[\s\S]*?grid-template-columns:\s*var\(--im-scene-rail-width,\s*220px\)\s+minmax\(0,\s*1fr\);/);
-  assert.match(worldCss, /--world-square-art-left-crop:\s*clamp\(220px,\s*14vw,\s*280px\);/);
-  assert.match(worldCss, /\.world-square-scene::before\s*\{[\s\S]*?left:\s*calc\(-1 \* var\(--world-square-art-left-crop\)\);/);
+
+
+
 });
 
 test("scene clear mode can be exited with Escape", async () => {
@@ -936,7 +877,7 @@ test("world-square info card closes from blank clicks", async () => {
 });
 
 test("shell pages declare a favicon to avoid browser 404 noise", async () => {
-  for (const page of ["index.html", "user.html", "admin.html", "unified.html"]) {
+  for (const page of ["index.html", "user.html", "admin.html", "world-square.html"]) {
     const html = await readShellPage(page);
     assert.match(html, /<link rel="icon" href="data:," ?\/>/);
   }

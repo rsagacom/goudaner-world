@@ -2,7 +2,7 @@
 
 /goal
 
-你在 `/Volumes/AJW-Data/Projects/lobster-chat` 项目中工作。目标是继续推进 lobster-chat IM 项目前端真实可用，不要重做已完成页面，不要破坏现有 H5 三层结构：底层像素场景、中层透明热点、顶层微信式 IM 气泡。
+你在 `.` 项目中工作。目标是继续推进 lobster-chat IM 项目前端真实可用，不要重做已完成页面，不要破坏现有 H5 三层结构：底层像素场景、中层透明热点、顶层微信式 IM 气泡。
 
 ## 当前最高约束
 
@@ -17,13 +17,13 @@
 
 白天素材已经生成并接入运行 CSS/JS，位置如下：
 
-- 主城桌面白天图：`/Volumes/AJW-Data/Projects/lobster-chat/apps/lobster-web-shell/assets/pixel/composed/hub-main-city-scene-v1-day-256.png`
-- 主城移动白天图：`/Volumes/AJW-Data/Projects/lobster-chat/apps/lobster-web-shell/assets/pixel/composed/hub-main-city-scene-v1-mobile-day-256.png`
-- 住宅桌面白天图：`/Volumes/AJW-Data/Projects/lobster-chat/apps/lobster-web-shell/assets/pixel/composed/creative-room-scene-v2-day-256.png`
-- 住宅移动白天图：`/Volumes/AJW-Data/Projects/lobster-chat/apps/lobster-web-shell/assets/pixel/composed/creative-room-scene-v2-mobile-day-256.png`
-- 世界入口/地铁桌面白天图：`/Volumes/AJW-Data/Projects/lobster-chat/apps/lobster-web-shell/assets/pixel/composed/world-metro-station-scene-v1-day-256.png`
-- 世界入口/地铁移动白天图：`/Volumes/AJW-Data/Projects/lobster-chat/apps/lobster-web-shell/assets/pixel/composed/world-metro-station-scene-v1-mobile-day-256.png`
-- 世界广场白天图：`/Volumes/AJW-Data/Projects/lobster-chat/apps/lobster-web-shell/assets/pixel/concepts/world-square-concept-day-256.png`
+- 主城桌面白天图：`apps/lobster-web-shell/assets/pixel/composed/hub-main-city-scene-v1-day-256.png`
+- 主城移动白天图：`apps/lobster-web-shell/assets/pixel/composed/hub-main-city-scene-v1-mobile-day-256.png`
+- 住宅桌面白天图：`apps/lobster-web-shell/assets/pixel/composed/creative-room-scene-v2-day-256.png`
+- 住宅移动白天图：`apps/lobster-web-shell/assets/pixel/composed/creative-room-scene-v2-mobile-day-256.png`
+- 世界入口/地铁桌面白天图：`apps/lobster-web-shell/assets/pixel/composed/world-metro-station-scene-v1-day-256.png`
+- 世界入口/地铁移动白天图：`apps/lobster-web-shell/assets/pixel/composed/world-metro-station-scene-v1-mobile-day-256.png`
+- 世界广场白天图：`apps/lobster-web-shell/assets/pixel/concepts/world-square-concept-day-256.png`
 
 对应夜间运行图仍保留：
 
@@ -47,7 +47,7 @@
 ## 你接下来要做的前端任务
 
 1. 先运行验证，不要直接开改：
-   - `cd /Volumes/AJW-Data/Projects/lobster-chat/apps/lobster-web-shell`
+   - `cd apps/lobster-web-shell`
    - `npm run test:unit`
    - `npm run test:layout`
    - `npm run test:realness`

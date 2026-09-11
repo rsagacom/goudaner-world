@@ -13,7 +13,7 @@
 
 ## 项目根目录
 
-/Volumes/AJW-Data/Projects/lobster-chat
+.
 
 ## 最高目标
 
@@ -177,7 +177,7 @@ UI方向：像素风 + 三层结构（场景图→热点层→聊天气泡）
 ### Web 测试命令
 
 ```bash
-cd /Volumes/AJW-Data/Projects/lobster-chat/apps/lobster-web-shell
+cd apps/lobster-web-shell
 npm test                          # 全部测试
 node --test test/shell-composer.test.mjs   # 单模块
 node --test test/shell-auth.test.mjs
@@ -187,7 +187,7 @@ node verify-scene-layout.mjs      # 布局验证
 ### Rust 测试命令
 
 ```bash
-cd /Volumes/AJW-Data/Projects/lobster-chat
+cd .
 cargo test -p lobster-waku-gateway
 cargo test -p lobster-tui
 ```

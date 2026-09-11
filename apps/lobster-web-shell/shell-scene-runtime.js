@@ -4,7 +4,7 @@ import {
   sceneHotspotSpecsForLayer,
 } from "./shell-scene-hotspots.js";
 
-const DEFAULT_STAGE_SELECTOR = ".creative-stage, .public-square-stage, .world-entry-stage, .user-stage";
+const DEFAULT_STAGE_SELECTOR = ".creative-stage, .public-square-stage, .user-stage";
 
 export function staticSceneHotspotSpecs(hotspots = []) {
   return Array.from(hotspots).map((hotspot) => ({

@@ -683,15 +683,6 @@ function buildHubPage(document) {
             createPageNode(document, "strong", { textContent: "进入值守投影" }),
             createPageNode(document, "span", { textContent: "先处理聊天，再看少量治理动作。" }),
           ]),
-          createPageNode(document, "a", {
-            className: "entry-card subtle",
-            dataset: { shellEntry: "unified" },
-            attrs: { href: "./unified.html" },
-          }, [
-            createPageNode(document, "span", { className: "entry-badge", textContent: "联调房间" }),
-            createPageNode(document, "strong", { textContent: "打开联调投影" }),
-            createPageNode(document, "span", { textContent: "同时看聊天和管理后台，便于本地排障。" }),
-          ]),
         ]),
       ]),
     ]),

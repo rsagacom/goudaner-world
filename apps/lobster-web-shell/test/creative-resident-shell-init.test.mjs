@@ -1186,7 +1186,7 @@ test("user compatibility route redirects to creative.html without old UI", seria
 
 test("deprecated user styles are not part of the web runtime", serial, async () => {
   const html = await fs.readFile(new URL("../user.html", import.meta.url), "utf8");
-  const entries = ["../index.html", "../creative.html", "../admin.html", "../admin-ds.html", "../unified.html", "../world-square.html"];
+  const entries = ["../index.html", "../creative.html", "../admin.html", "../admin-ds.html", "../world-square.html"];
 
   assert.equal(html.includes("styles.user.css"), false);
   await assert.rejects(
