@@ -1,7 +1,7 @@
 [package]
 name = "crypto-mls"
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 version.workspace = true
 authors.workspace = true
 

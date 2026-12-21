@@ -807,3 +807,9 @@ This project is intentionally split so the core can be embedded into a Lobster h
 扫码加入 AJW 微信群，交流项目和产品进展。
 
 ![AJW 微信群二维码](assets/ajw-wechat-group-qr.png)
+
+---
+
+## License
+
+[MITNC-1.0（MIT + NO CLAUDE）](LICENSE) — MIT 式宽松授权，明确排除 Anthropic, PBC 及其关联方。

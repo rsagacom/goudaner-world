@@ -1,6 +1,7 @@
 {
   "name": "lobster-chat",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "scripts": {
     "test": "npm --prefix apps/lobster-web-shell test",
     "test:frontend": "npm --prefix apps/lobster-web-shell test"
